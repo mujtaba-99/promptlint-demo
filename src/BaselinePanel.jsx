@@ -103,14 +103,6 @@ export default function BaselinePanel() {
                   </span>
                   <span className="text-sm font-medium text-stone-900">“{finding.excerpt}”</span>
                 </p>
-                <p className="mt-1.5 text-xs font-semibold tracking-wide text-stone-500 uppercase">
-                  The model is assuming
-                </p>
-                <p className="text-sm leading-snug text-stone-800">{finding.assumption}</p>
-                <p className="mt-1.5 text-xs font-semibold tracking-wide text-stone-500 uppercase">
-                  Question
-                </p>
-                <p className="text-sm leading-snug text-stone-800">{finding.question}</p>
               </li>
             ))}
           </ul>

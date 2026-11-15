@@ -8,7 +8,16 @@ pnpm-debug.log*
 lerna-debug.log*
 
 node_modules
+.env
+.env.*
+!.env.example
+.tmp-python/
+data/
 dist
+.next/
+test-results/
+playwright-report/
+out/
 dist-ssr
 *.local
 
@@ -22,3 +31,4 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+*.tmp-python

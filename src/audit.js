@@ -1,4 +1,5 @@
-export const SAMPLE_PROMPT = `The user enters an email and password and clicks Sign up. Store the password securely. After signup, log the user in. If login fails, show an error. Keep them logged in for some time. Lock the account after too many failed attempts.`
+import data from '../tasks.json'
+
 export const SEVERITY = {
   red: {
     label: 'Serious',
@@ -20,86 +21,55 @@ export const SEVERITY = {
   },
 }
 
-const RULES = [
-  {
-    id: 'session-length',
-    phrase: 'some time',
-    severity: 'red',
-    assumption:
-      'I am assuming the session lasts 7 days, and that closing the laptop does not log the user out.',
-    question:
-      'How long should I keep the user logged in? Should inactivity also end the session?',
-  },
-  {
-    id: 'lockout',
-    phrase: 'too many failed attempts',
-    severity: 'red',
-    assumption:
-      'I am assuming 5 failed attempts locks the account for 15 minutes.',
-    question:
-      'How many failed attempts count as too many, and how long should the lock last?',
-  },
-  {
-    id: 'password-storage',
-    phrase: 'Store the password securely',
-    severity: 'red',
-    assumption:
-      'I am assuming the password is hashed with bcrypt and the original password is never saved.',
-    question:
-      'How should I store this password? I am assuming a bcrypt hash. Should short or common passwords be rejected?',
-  },
-  {
-    id: 'error-message',
-    phrase: 'show an error',
-    severity: 'orange',
-    assumption:
-      'I am assuming one message, "Invalid credentials," whether the email or the password was wrong.',
-    question:
-      'What should the error say? Should it reveal whether that email already has an account?',
-  },
-  {
-    id: 'session-kind',
-    phrase: 'log the user in',
-    severity: 'orange',
-    assumption:
-      'I am assuming a cookie session starts immediately after signup, with no email verification.',
-    question:
-      'Should the user be logged in right away, or only after verifying their email? Should I use a cookie or a token?',
-  },
-  {
-    id: 'credentials',
-    phrase: 'email and password',
-    severity: 'yellow',
-    assumption:
-      'I am assuming any non-empty email and password are accepted, and each email can be registered once.',
-    question:
-      'What makes an email or password valid, and can two accounts share an email?',
-  },
-]
+export function getTask(number = 1) {
+  return data.tasks.find((task) => task.number === number)
+}
 
-export function auditPrompt(text) {
+export const SAMPLE_PROMPT = getTask(1).starterPrompt
+
+function isResolved(text, ambiguity) {
+  return ambiguity.resolvedWhen.every((pattern) => new RegExp(pattern, 'i').test(text))
+}
+
+function occurrences(lower, triggers) {
+  const found = []
+  for (const trigger of triggers) {
+    const needle = trigger.toLowerCase()
+    let start = lower.indexOf(needle)
+    while (start !== -1) {
+      found.push({ start, end: start + needle.length })
+      start = lower.indexOf(needle, start + 1)
+    }
+  }
+  return found
+}
+
+export function auditPrompt(text, taskNumber = 1) {
   const lower = text.toLowerCase()
-  const hits = []
+  const candidates = []
 
-  for (const rule of RULES) {
-    const start = lower.indexOf(rule.phrase.toLowerCase())
-    if (start === -1) continue
-    hits.push({
-      ...rule,
-      start,
-      end: start + rule.phrase.length,
-      excerpt: text.slice(start, start + rule.phrase.length),
+  for (const ambiguity of getTask(taskNumber).ambiguities) {
+    if (isResolved(text, ambiguity)) continue
+    const spots = occurrences(lower, ambiguity.triggers)
+    if (spots.length) candidates.push({ ambiguity, spots })
+  }
+
+  candidates.sort((a, b) => a.spots[0].start - b.spots[0].start)
+
+  const kept = []
+  for (const { ambiguity, spots } of candidates) {
+    const spot = spots.find((s) => kept.every((k) => s.end <= k.start || s.start >= k.end))
+    if (!spot) continue
+    kept.push({
+      id: ambiguity.id,
+      severity: ambiguity.severity,
+      assumption: ambiguity.modelAssumption,
+      question: ambiguity.question,
+      start: spot.start,
+      end: spot.end,
+      excerpt: text.slice(spot.start, spot.end),
     })
   }
 
-  hits.sort((a, b) => a.start - b.start || b.end - a.end)
-
-  const kept = []
-  let cursor = 0
-  for (const hit of hits) {
-    if (hit.start < cursor) continue
-    kept.push(hit)
-    cursor = hit.end
-  }
-  return kept
+  return kept.sort((a, b) => a.start - b.start)
 }
