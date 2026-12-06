@@ -1,0 +1,127 @@
+'use client'
+import { useEffect, useRef, useState } from 'react'
+import { post } from './client-utils.js'
+import ConfirmSubmit from './ConfirmSubmit.jsx'
+
+function ChatText({ text }) {
+  let shownQuote = ''
+  return text.split('\n\n').map((block, index) => {
+    const lines = block.split('\n').filter(line => {
+      if (!(line.startsWith('[[') && line.endsWith(']]'))) return true
+      const quote = line.slice(2, -2)
+      if (quote === shownQuote) return false
+      shownQuote = quote
+      return true
+    })
+    return <div key={index} className="chat-finding">{lines.map((line, lineIndex) => {
+      if (line.startsWith('[[') && line.endsWith(']]')) return <p key={lineIndex} className="lint-quote">“{line.slice(2, -2)}”</p>
+      if (line.startsWith('{{') && line.endsWith('}}')) return <p key={lineIndex} className="topic">{line.slice(2, -2)}</p>
+      const previous = lines[lineIndex - 1] || ''
+      if (previous.startsWith('[[') && previous.endsWith(']]') && lines[lineIndex + 1]) return <p key={lineIndex} className="topic">{line}</p>
+      return <p key={lineIndex} className="chat-question">{line}</p>
+    })}</div>
+  })
+}
+
+export default function BaselineChat({ storageKey, task, condition, mode, onBusy }) {
+  const [messages, setMessages] = useState([])
+  const [draft, setDraft] = useState('')
+  const [ready, setReady] = useState(false)
+  const [error, setError] = useState('')
+  const [sending, setSending] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [confirming, setConfirming] = useState(false)
+  const [submittedPrompt, setSubmittedPrompt] = useState('')
+  const logRef = useRef(null)
+  const controller = useRef(null)
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey) || 'null')
+      if (saved && Array.isArray(saved.messages)) {
+        setMessages(saved.messages)
+        setSubmittedPrompt(saved.submittedPrompt || '')
+      }
+    } catch { setError('Could not restore this chat.') }
+    setReady(true)
+    return () => controller.current?.abort()
+  }, [storageKey])
+  useEffect(() => {
+    if (!ready) return
+    try { localStorage.setItem(storageKey, JSON.stringify({ messages, submittedPrompt })) } catch { setError('Browser storage is unavailable or full.') }
+  }, [messages, submittedPrompt, ready, storageKey])
+  useEffect(() => { if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight }, [messages])
+  const lastUser = [...messages].reverse().find(item => item.role === 'user')?.text || ''
+  const submitted = Boolean(submittedPrompt) && submittedPrompt === lastUser
+  async function send() {
+    const prompt = draft.trim()
+    if (!prompt || sending) return
+    controller.current?.abort()
+    const ctrl = new AbortController()
+    controller.current = ctrl
+    setDraft('')
+    setError('')
+    setSending(true)
+    onBusy(true)
+    setMessages(items => [...items, { role: 'user', text: prompt }, { role: 'assistant', text: '' }])
+    try {
+      const response = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt, taskNumber: task.number, mode }), signal: ctrl.signal })
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({}))
+        throw new Error(result.error || 'Request failed. Please try again.')
+      }
+      const reader = response.body.getReader()
+      const decoder = new TextDecoder()
+      while (true) {
+        const { done, value } = await reader.read()
+        if (done) break
+        const chunk = decoder.decode(value, { stream: true })
+        if (!chunk) continue
+        setMessages(items => {
+          const next = [...items]
+          const last = next[next.length - 1]
+          next[next.length - 1] = { ...last, text: last.text + chunk }
+          return next
+        })
+      }
+    } catch (e) {
+      if (e.name !== 'AbortError') {
+        setError(e.message)
+        setMessages(items => {
+          const next = [...items]
+          const last = next[next.length - 1]
+          if (last?.role === 'assistant' && !last.text) next[next.length - 1] = { ...last, text: e.message }
+          return next
+        })
+      }
+    } finally {
+      if (controller.current === ctrl) { controller.current = null; setSending(false); onBusy(false) }
+    }
+  }
+  async function submit() {
+    if (!lastUser || submitting || submitted) return
+    setSubmitting(true)
+    onBusy(true)
+    setError('')
+    try {
+      await post('/api/submissions', { id: crypto.randomUUID(), prompt: lastUser, taskNumber: task.number, condition, mode, submittedAt: new Date().toISOString(), firstEditAt: null, participant: '', trial: null, ratings: null, events: [], audits: [] })
+      setSubmittedPrompt(lastUser)
+    } catch (e) { setError(e.message) }
+    finally { setSubmitting(false); onBusy(false); setConfirming(false) }
+  }
+  const revisionCount = messages.filter(item => item.role === 'user').length
+  if (!ready) return <section className="card editor-card" role="status">Restoring chat…</section>
+  return <section className="card editor-card chat-card">
+    <div className="editor-heading"><span className="revision-count">{revisionCount} {revisionCount === 1 ? 'revision' : 'revisions'}</span></div>
+    <div className="chat-log" ref={logRef} aria-live="polite">
+      {messages.length === 0 && <p className="chat-empty">Send your prompt. Feedback appears here as it is written.</p>}
+      {messages.map((item, index) => <div key={index} className={`chat-bubble ${item.role}`}>{item.text ? item.role === 'assistant' ? <ChatText text={item.text} /> : item.text : <span className="spinner" aria-label="Writing feedback" />}</div>)}
+    </div>
+    <div className="chat-compose">
+      <textarea aria-label="Prompt message" value={draft} maxLength={20000} placeholder="Write your prompt…" disabled={sending} onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }} />
+      <button className="primary" type="button" disabled={!draft.trim() || sending} onClick={send}>Send</button>
+    </div>
+    <div className="actions"><button type="button" disabled={!lastUser || submitting || submitted || sending} onClick={() => setConfirming(true)}>{submitting ? 'Submitting…' : submitted ? 'Submitted' : 'Submit prompt'}</button></div>
+    <ConfirmSubmit open={confirming} busy={submitting} onCancel={() => { if (!submitting) setConfirming(false) }} onConfirm={submit} />
+    {error && <p className="banner error" role="alert">{error}</p>}
+  </section>
+}

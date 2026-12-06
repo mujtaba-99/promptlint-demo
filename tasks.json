@@ -685,6 +685,40 @@
           }
         }
       ]
+    },
+    {
+      "number": 4,
+      "id": "bill-splitting",
+      "name": "Bill splitting",
+      "group": "written",
+      "scored": false,
+      "startsFrom": "A group is planning a trip. No expenses have been recorded yet.",
+      "feature": "Record expenses, divide costs among members, view outstanding balances, and settle debts.",
+      "scenario": "You are planning a trip with a group of friends. Different people will pay for different expenses during the trip.",
+      "goal": "You want to build an application that allows group members to record expenses, divide costs among members, view outstanding balances and settle debts. The application should ensure that expenses are split accurately.",
+      "writingInstructions": "Write a prompt that you could provide to an AI coding assistant to implement the application. Focus on the functionality, behavior and rules of the application rather than its visual appearance or technical implementation. Make your own decisions about any unspecified functionality. Finish when you are satisfied that your prompt sufficiently communicates what you want to build.",
+      "instructions": "Write the implementation prompt in the editor.",
+      "starterPrompt": "",
+      "ambiguities": [],
+      "interface": [],
+      "recording": { "exists": false, "shows": [] }
+    },
+    {
+      "number": 5,
+      "id": "study-room-booking",
+      "name": "Study room booking",
+      "group": "written",
+      "scored": false,
+      "startsFrom": "Study rooms exist on campus. No reservations have been made yet.",
+      "feature": "Find available study rooms, make reservations, view existing bookings, and manage those reservations.",
+      "scenario": "You are a university student who regularly uses study rooms on campus.",
+      "goal": "You want to build an application that allows students to find available study rooms, make reservations, view existing bookings and manage their reservations. The application should prevent conflicting bookings.",
+      "writingInstructions": "Write a prompt that you could provide to an AI coding assistant to implement the application. Focus on the functionality, behavior and rules of the application rather than its visual appearance or technical implementation. Make your own decisions about any unspecified functionality. Finish when you are satisfied that your prompt sufficiently communicates what you want to build.",
+      "instructions": "Write the implementation prompt in the editor.",
+      "starterPrompt": "",
+      "ambiguities": [],
+      "interface": [],
+      "recording": { "exists": false, "shows": [] }
     }
   ]
 }

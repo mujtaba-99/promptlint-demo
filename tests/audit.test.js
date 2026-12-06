@@ -6,6 +6,7 @@ import { POST as audit } from '../src/app/api/audit/route.js'
 
 test('each scored task starts with six scripted findings and practice with one', () => {
   for (const task of tasks) {
+    if (task.scored === false) continue
     const results = scriptedAudit(task.starterPrompt, task)
     assert.equal(results.length, task.number ? 6 : 1)
     for (const finding of results) assert.equal(task.starterPrompt.slice(finding.start, finding.end), finding.excerpt)
@@ -23,11 +24,17 @@ test('exact repeated Unicode excerpts use correct JavaScript offsets', () => {
   assert.equal(result.start, prompt.lastIndexOf('short bio'))
   assert.equal(prompt.slice(result.start, result.end), 'short bio')
 })
-test('reject hallucinated anchors and invalid severities, retain unanchored gaps', () => {
-  const finding = { excerpt: 'missing', occurrence: 1, severity: 'red', type: 'incompleteness', assumption: 'Assumed.', question: 'What?' }
-  assert.throws(() => normalizeFindings('hello', [finding]), /outside your prompt/)
-  assert.throws(() => normalizeFindings('missing', [{ ...finding, severity: 'blue' }]), /Invalid finding/)
-  assert.equal(normalizeFindings('hello', [{ ...finding, excerpt: '' }])[0].start, null)
+test('a quote that is not exact still anchors inside the prompt', () => {
+  const finding = { excerpt: 'missing', occurrence: 1, type: 'incompleteness', assumption: 'Assumed.', question: 'What?', topic: 'Recording expenses' }
+  const prompt = 'Hello world. More text follows here today.'
+  const [opened] = normalizeFindings(prompt, [finding])
+  assert.equal(prompt.slice(opened.start, opened.end), opened.excerpt)
+  assert.equal(opened.excerpt, 'Hello world.')
+  const shifted = normalizeFindings('Book a room once', [{ excerpt: 'book a room', occurrence: 4, type: 'ambiguity', assumption: '', question: 'Who books?' }])[0]
+  assert.equal(shifted.excerpt, 'Book a room')
+  const partial = normalizeFindings('Users search through list of rooms', [{ excerpt: 'search through the list of rooms', occurrence: 1, type: 'incompleteness', assumption: '', question: 'Which rooms?' }])[0]
+  assert.equal(partial.excerpt, 'list of rooms')
+  assert.throws(() => normalizeFindings('missing', [{ ...finding, type: 'blue' }]), /Invalid finding/)
 })
 test('overlapping highlights never duplicate or remove text', () => {
   const prompt = 'abcdefghij'
