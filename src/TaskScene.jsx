@@ -12,7 +12,13 @@ export default function TaskScene({ task }) {
     return () => clearInterval(timer)
   }, [playing, steps.length])
   if (task.group === 'written') return <aside className="task-column">
-    <section className="card task-brief"><h2>{task.name}</h2><p>{task.scenario}</p><p>{task.goal}</p><h3>Your task</h3><p>{task.writingInstructions}</p></section>
+    <section className="card task-brief">
+      <h2>{task.name}</h2>
+      {task.scenario.split('\n\n').map(paragraph => <p key={paragraph}>{paragraph}</p>)}
+      <p>{task.goal}</p>
+      <h3>Your task</h3>
+      <p>{task.writingInstructions}</p>
+    </section>
   </aside>
   return <aside className="task-column">
     <section className="card task-brief"><h2>{task.name}</h2><p>{task.feature}</p></section>

@@ -73,11 +73,8 @@ select { background: white; color: var(--ink); border: 1px solid var(--line); bo
 .playback button { font-size: 11px; padding: 5px 8px; }
 .guide ol { padding-left: 20px; list-style: decimal; color: #626b63; font-size: 13px; line-height: 2; margin-top: 12px; }
 .editor-card { padding: 26px; min-width: 0; }
-.editor-heading { display: flex; justify-content: space-between; align-items: start; gap: 10px; }
-.revision-count { margin-left: auto; padding-top: 6px; font-size: 13px; font-weight: 650; color: var(--muted); white-space: nowrap; }
+.editor-heading { margin-bottom: 12px; }
 .editor-intro { color: var(--muted); font-size: 13px; margin: 10px 0 22px; }
-.legend { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin-bottom: 12px; }
-.character-count { font-size: 10px; color: #899084; margin-left: auto; }
 .editor-card textarea, .annotated-prompt { width: 100%; min-height: 305px; padding: 22px; border: 1px solid #dbe1d7; border-radius: 10px; background: #fdfefb; color: #303b31; font: 15px/2 'Segoe UI', system-ui, sans-serif; resize: vertical; white-space: pre-wrap; overflow-wrap: anywhere; }
 .editor-card textarea:focus { outline: 2px solid #9eb297; outline-offset: 1px; }
 .editor-card textarea:disabled { opacity: .8; }
@@ -122,7 +119,6 @@ mark.lint-mark.active { background: #f8d2cb; }
 .audit-wrap:hover .audit-tip, .audit-wrap:focus-within .audit-tip { display: block; }
 .history-nav { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
 .history-nav button { min-width: 38px; padding: 9px 12px; }
-.history-nav span { min-width: 3.4em; text-align: center; font-size: 13px; color: var(--muted); }
 dialog.confirm { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); margin: 0; border: 0; border-radius: 14px; padding: 22px; width: min(420px, calc(100vw - 32px)); box-shadow: 0 18px 50px rgba(28, 25, 23, .2); }
 dialog.confirm::backdrop { background: rgba(28, 25, 23, .38); }
 dialog.confirm h3 { font-size: 18px; }

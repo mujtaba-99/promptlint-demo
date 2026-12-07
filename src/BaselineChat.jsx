@@ -108,10 +108,8 @@ export default function BaselineChat({ storageKey, task, condition, mode, onBusy
     } catch (e) { setError(e.message) }
     finally { setSubmitting(false); onBusy(false); setConfirming(false) }
   }
-  const revisionCount = messages.filter(item => item.role === 'user').length
   if (!ready) return <section className="card editor-card" role="status">Restoring chat…</section>
   return <section className="card editor-card chat-card">
-    <div className="editor-heading"><span className="revision-count">{revisionCount} {revisionCount === 1 ? 'revision' : 'revisions'}</span></div>
     <div className="chat-log" ref={logRef} aria-live="polite">
       {messages.length === 0 && <p className="chat-empty">Send your prompt. Feedback appears here as it is written.</p>}
       {messages.map((item, index) => <div key={index} className={`chat-bubble ${item.role}`}>{item.text ? item.role === 'assistant' ? <ChatText text={item.text} /> : item.text : <span className="spinner" aria-label="Writing feedback" />}</div>)}
