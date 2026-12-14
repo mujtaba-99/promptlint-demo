@@ -140,12 +140,12 @@ export function auditInput(prompt, task) {
   }
 }
 
-export async function callOpenAI({ instructions, input, schema, effort, signal, model = process.env.OPENAI_MODEL || 'gpt-4.1-mini', fetchImpl = fetch }) {
+export async function callOpenAI({ instructions, input, schema, effort, signal, maxOutputTokens = schema ? 6000 : 16000, model = process.env.OPENAI_MODEL || 'gpt-4.1-mini', fetchImpl = fetch }) {
   if (!process.env.OPENAI_API_KEY) throw Object.assign(new Error('Set OPENAI_API_KEY in .env and restart the server.'), { status: 503 })
   const response = await fetchImpl('https://api.openai.com/v1/responses', {
     method: 'POST', signal: signal ? AbortSignal.any([AbortSignal.timeout(120000), signal]) : AbortSignal.timeout(120000),
     headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model, store: false, instructions, input: JSON.stringify(input), max_output_tokens: schema ? 6000 : 16000, ...(effort ? { reasoning: { effort } } : {}), ...(schema ? { text: { format: { type: 'json_schema', name: 'prompt_audit', strict: true, schema } } } : {}) }),
+    body: JSON.stringify({ model, store: false, instructions, input: JSON.stringify(input), max_output_tokens: maxOutputTokens, ...(effort ? { reasoning: { effort } } : {}), ...(schema ? { text: { format: { type: 'json_schema', name: 'prompt_audit', strict: true, schema } } } : {}) }),
   })
   if (!response.ok) {
     const messages = { 401: 'OpenAI rejected the API key. Check .env and restart.', 429: 'OpenAI quota or rate limit reached. Check your billing or try again later.', 400: 'OpenAI rejected the request. Check that OPENAI_MODEL supports Responses and structured outputs.' }

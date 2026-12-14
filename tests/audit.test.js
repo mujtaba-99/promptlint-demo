@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { tasks, publicTask, scriptedAudit, normalizeFindings, auditInput, callOpenAI } from '../src/lib/core.js'
 import { segmentsFor } from '../src/client-utils.js'
 import { POST as audit } from '../src/app/api/audit/route.js'
+import { anchorHighlights, indexedWords } from '../src/lib/inline-audit.js'
 
 test('each scored task starts with six scripted findings and practice with one', () => {
   for (const task of tasks) {
@@ -67,4 +68,81 @@ test('OpenAI adapter sends strict structured output and handles incomplete and q
     await assert.rejects(callOpenAI({ fetchImpl: async () => Response.json({}, { status: 429 }) }), /quota or rate limit/)
     await assert.rejects(callOpenAI({ fetchImpl: async () => Response.json({ status: 'incomplete' }) }), /did not complete/)
   } finally { if (previous === undefined) delete process.env.OPENAI_API_KEY; else process.env.OPENAI_API_KEY = previous }
+})
+
+test('live inline audits use Luna for indexed highlights, then for the requested details', async t => {
+  t.mock.method(globalThis, 'fetch', async (_url, options) => {
+    const payload = JSON.parse(options.body)
+    calls.push(payload)
+    const data = payload.reasoning.effort === 'none'
+      ? { findings: [
+        { firstWord: 4, wordCount: 1, type: 'ambiguity' },
+        { firstWord: 1, wordCount: 99, type: 'inconsistency' },
+        { firstWord: 5, wordCount: 2, type: 'incompleteness' },
+      ] }
+      : { details: [
+        { id: 2, topic: 'Repeat bookings', question: 'Can students book the same room again?' },
+        { id: 1, topic: 'Booking eligibility', question: 'Who may book a room?' },
+      ] }
+    return Response.json({ status: 'completed', output: [{ content: [{ type: 'output_text', text: JSON.stringify(data) }] }] })
+  })
+  const calls = []
+  const previous = process.env.OPENAI_API_KEY
+  process.env.OPENAI_API_KEY = 'test-placeholder'
+  t.after(() => {
+    if (previous === undefined) delete process.env.OPENAI_API_KEY
+    else process.env.OPENAI_API_KEY = previous
+  })
+  const body = { taskNumber: 1, prompt: '🙂 Book a room. Book again.', mode: 'live' }
+  const scan = await audit(request({ ...body, stage: 'highlights' }))
+  assert.equal(scan.status, 200)
+  const { findings } = await scan.json()
+  assert.deepEqual(findings, [
+    { id: 1, type: 'ambiguity', start: 10, end: 15 },
+    { id: 2, type: 'incompleteness', start: 16, end: 27 },
+  ])
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].model, 'gpt-6-luna')
+  assert.equal(calls[0].reasoning.effort, 'none')
+  assert.equal(calls[0].max_output_tokens, 512)
+  assert.deepEqual(JSON.parse(calls[0].input).indexedWords[3], [4, 'room.'])
+
+  const invalid = await audit(request({ ...body, stage: 'details', findings: [{ ...findings[0], end: 99 }] }))
+  assert.equal(invalid.status, 400)
+  const stringId = await audit(request({ ...body, stage: 'details', findings: [{ ...findings[0], id: '1' }] }))
+  assert.equal(stringId.status, 400)
+  assert.equal(calls.length, 1)
+
+  const detail = await audit(request({ ...body, stage: 'details', findings }))
+  assert.equal(detail.status, 200)
+  assert.deepEqual((await detail.json()).details.map(item => [item.id, item.topic]), [[1, 'Booking eligibility'], [2, 'Repeat bookings']])
+  assert.equal(calls.length, 2)
+  assert.equal(calls[1].model, 'gpt-6-luna')
+  assert.equal(calls[1].reasoning.effort, 'medium')
+  const detailInput = JSON.parse(calls[1].input)
+  assert.equal(detailInput.userPrompt, body.prompt)
+  assert.deepEqual(detailInput.targets.map(item => item.id), [1, 2])
+  assert.deepEqual(detailInput.targets.map(({ excerpt, start, end }) => [excerpt, start, end]), [
+    ['room.', 10, 15],
+    ['Book again.', 16, 27],
+  ])
+})
+
+test('inline highlights keep a short phrase and discard whole requests, multiline spans, and lone connectors', () => {
+  const prompt = 'Add a list of bookings.\nLet students fix it.'
+  const words = indexedWords(prompt)
+  const ranges = [[1, 9], [3, 3], [4, 1], [5, 3], [8, 2]]
+  const findings = anchorHighlights(prompt, words, ranges.map(([firstWord, wordCount]) => ({
+    firstWord, wordCount, type: 'ambiguity',
+  })))
+  assert.deepEqual(findings.map(({ start, end }) => prompt.slice(start, end)), ['list of bookings.', 'fix it.'])
+})
+
+test('inline anchoring preserves all three model categories without inventing findings for an empty response', () => {
+  const prompt = 'Students can manage bookings and receive a reminder.'
+  const words = indexedWords(prompt)
+  const types = ['ambiguity', 'incompleteness', 'inconsistency']
+  const findings = anchorHighlights(prompt, words, types.map(type => ({ firstWord: 3, wordCount: 2, type })))
+  assert.deepEqual(findings.map(finding => finding.type), types)
+  assert.deepEqual(anchorHighlights(prompt, words, []), [])
 })

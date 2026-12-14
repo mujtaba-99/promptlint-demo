@@ -109,6 +109,11 @@ mark.lint-mark.active { background: #f8d2cb; }
 .chat-bubble p + p { margin-top: 4px; }
 .lint-card .topic, .chat-finding .topic { font-size: 13px; font-weight: 650; margin-top: 12px; }
 .lint-card > div:first-child > .topic { margin-top: 0; }
+.lint-card .lint-category-heading { margin: 0 0 6px; color: var(--ink); font-size: 16px; font-weight: 750; letter-spacing: normal; text-transform: none; }
+.lint-category + .lint-category { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.lint-card .lint-finding .topic { margin-top: 0; }
+.lint-finding + .lint-finding { margin-top: 10px; }
+.lint-card .lint-feedback-status { margin-top: 10px; color: var(--muted); }
 .chat-question { font-size: 14px; margin-top: 4px; }
 .caption { font-size: 11px; color: #7b8278; line-height: 1.6; }
 .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; margin: 17px 0; }
