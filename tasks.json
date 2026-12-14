@@ -711,9 +711,13 @@
       "scored": false,
       "startsFrom": "Study rooms exist on campus. No reservations have been made yet.",
       "feature": "Find available study rooms, make reservations, view existing bookings, and manage those reservations.",
-      "scenario": "You and your classmates often need a quiet place to work on group assignments. Your university has several study rooms but they differ in size and are not always available when you need them.\n\nSometimes, two groups want to use the same room at the same time. Student's plans can also change after they have arranged to use a room, leaving it unused while others are looking for a place to study.",
-      "goal": "You decide to build an application to help students coordinate the use of these study rooms.",
-      "writingInstructions": "Write a prompt that you could provide to an AI coding assistant to implement the application. Focus on the functionality, behavior and rules of the application rather than its visual appearance or technical implementation. Make your own decisions about any unspecified functionality. Finish when you are satisfied that your prompt sufficiently communicates what you want to build.",
+      "scenario": [
+        "You and your classmates often need a place to work on group assignments. Your university has several study rooms that differ in size and availability.",
+        "Currently, students have difficulty finding suitable rooms and arranging reservations. Sometimes multiple groups try to reserve the same room at overlapping times. Students may also need to change their reservations when their plans change.",
+        "You want to build an application through which students can find suitable study rooms, make reservations and manage their existing reservations."
+      ],
+      "goal": "You want to build an application to help students coordinate the use of these study rooms.",
+      "writingInstructions": "Write and refine a prompt that you could provide to an AI coding assistant to implement the application. Focus on the functionality, behavior and rules of the application rather than its visual appearance or technical implementation. Use the provided AI feedback to refine your prompt and make your own decisions about any unspecified application behavior. Finish when you are satisfied with your prompt or when the 10 minute time limit is reached.",
       "instructions": "Write the implementation prompt in the editor.",
       "starterPrompt": "",
       "ambiguities": [],

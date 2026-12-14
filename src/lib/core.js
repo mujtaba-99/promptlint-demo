@@ -2,7 +2,10 @@ import { readFileSync } from 'node:fs'
 
 export function loadStudy() {
   const data = JSON.parse(readFileSync(`${process.cwd()}/tasks.json`, 'utf8'))
-  const tasks = [...data.tasks, { ...data.study.practice, number: 0, id: 'practice', feature: 'Add a profile bio.', startsFrom: 'An account already exists.', interface: [], recording: { exists: false, shows: ['A user edits and saves their profile bio.'] } }]
+  const configuredTasks = data.tasks.map(task => Array.isArray(task.scenario)
+    ? { ...task, scenario: task.scenario.join('\n\n') }
+    : task)
+  const tasks = [...configuredTasks, { ...data.study.practice, number: 0, id: 'practice', feature: 'Add a profile bio.', startsFrom: 'An account already exists.', interface: [], recording: { exists: false, shows: ['A user edits and saves their profile bio.'] } }]
   return { data, tasks }
 }
 const study = loadStudy()
