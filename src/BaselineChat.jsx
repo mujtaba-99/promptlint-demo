@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { post } from './client-utils.js'
 import ConfirmSubmit from './ConfirmSubmit.jsx'
+import FeedbackGroups from './FeedbackGroups.jsx'
 
 function ChatText({ text }) {
   let shownQuote = ''
@@ -64,24 +65,36 @@ export default function BaselineChat({ storageKey, task, condition, mode, onBusy
     onBusy(true)
     setMessages(items => [...items, { role: 'user', text: prompt }, { role: 'assistant', text: '' }])
     try {
-      const response = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt, taskNumber: task.number, mode }), signal: ctrl.signal })
+      const response = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/x-ndjson' }, body: JSON.stringify({ prompt, taskNumber: task.number, mode }), signal: ctrl.signal })
       if (!response.ok) {
         const result = await response.json().catch(() => ({}))
         throw new Error(result.error || 'Request failed. Please try again.')
       }
       const reader = response.body.getReader()
       const decoder = new TextDecoder()
+      const structured = response.headers.get('content-type')?.includes('application/x-ndjson')
+      let buffer = ''
       while (true) {
         const { done, value } = await reader.read()
+        const chunk = decoder.decode(value, { stream: !done })
+        let findings = []
+        let text = chunk
+        if (structured) {
+          const lines = (buffer + chunk).split('\n')
+          buffer = done ? '' : lines.pop()
+          const frames = lines.filter(Boolean).map(line => JSON.parse(line))
+          findings = frames.flatMap(frame => frame.finding ? [frame.finding] : [])
+          text = frames.map(frame => frame.message || '').join('\n\n')
+        }
+        if (findings.length || text) {
+          setMessages(items => {
+            const last = items[items.length - 1]
+            return [...items.slice(0, -1), {
+              ...last, text: last.text + text, findings: [...(last.findings || []), ...findings],
+            }]
+          })
+        }
         if (done) break
-        const chunk = decoder.decode(value, { stream: true })
-        if (!chunk) continue
-        setMessages(items => {
-          const next = [...items]
-          const last = next[next.length - 1]
-          next[next.length - 1] = { ...last, text: last.text + chunk }
-          return next
-        })
       }
     } catch (e) {
       if (e.name !== 'AbortError') {
@@ -112,7 +125,13 @@ export default function BaselineChat({ storageKey, task, condition, mode, onBusy
   return <section className="card editor-card chat-card">
     <div className="chat-log" ref={logRef} aria-live="polite">
       {messages.length === 0 && <p className="chat-empty">Send your prompt. Feedback appears here as it is written.</p>}
-      {messages.map((item, index) => <div key={index} className={`chat-bubble ${item.role}`}>{item.text ? item.role === 'assistant' ? <ChatText text={item.text} /> : item.text : <span className="spinner" aria-label="Writing feedback" />}</div>)}
+      {messages.map((item, index) => <div key={index} className={`chat-bubble ${item.role}`}>
+        {item.role === 'user' ? item.text : <>
+          <FeedbackGroups findings={item.findings} quoteExcerpt />
+          {item.text && <ChatText text={item.text} />}
+          {!item.text && !item.findings?.length && <span className="spinner" aria-label="Writing feedback" />}
+        </>}
+      </div>)}
     </div>
     <div className="chat-compose">
       <textarea aria-label="Prompt message" value={draft} maxLength={20000} placeholder="Write your prompt…" disabled={sending} onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }} />

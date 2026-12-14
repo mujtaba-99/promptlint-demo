@@ -21,11 +21,11 @@ export const SEVERITY = {
   },
 }
 
-export function getTask(number = 1) {
+export function getTask(number = data.tasks[0].number) {
   return data.tasks.find((task) => task.number === number)
 }
 
-export const SAMPLE_PROMPT = getTask(1).starterPrompt
+export const SAMPLE_PROMPT = getTask().starterPrompt
 
 function isResolved(text, ambiguity) {
   return ambiguity.resolvedWhen.every((pattern) => new RegExp(pattern, 'i').test(text))
@@ -44,7 +44,7 @@ function occurrences(lower, triggers) {
   return found
 }
 
-export function auditPrompt(text, taskNumber = 1) {
+export function auditPrompt(text, taskNumber) {
   const lower = text.toLowerCase()
   const candidates = []
 

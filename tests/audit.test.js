@@ -3,15 +3,17 @@ import assert from 'node:assert/strict'
 import { tasks, publicTask, scriptedAudit, normalizeFindings, auditInput, callOpenAI } from '../src/lib/core.js'
 import { segmentsFor } from '../src/client-utils.js'
 import { POST as audit } from '../src/app/api/audit/route.js'
+import { GET as config } from '../src/app/api/config/route.js'
+import { POST as chat } from '../src/app/api/chat/route.js'
 import { anchorHighlights, indexedWords } from '../src/lib/inline-audit.js'
 
-test('each scored task starts with six scripted findings and practice with one', () => {
-  for (const task of tasks) {
-    if (task.scored === false) continue
-    const results = scriptedAudit(task.starterPrompt, task)
-    assert.equal(results.length, task.number ? 6 : 1)
-    for (const finding of results) assert.equal(task.starterPrompt.slice(finding.start, finding.end), finding.excerpt)
-  }
+test('the task catalog and config endpoint contain all four written tasks', async () => {
+  assert.deepEqual(tasks.map(task => [task.number, task.group]), [[4, 'written'], [5, 'written'], [6, 'written'], [7, 'written']])
+  const result = await config().json()
+  assert.deepEqual(result.tasks.map(task => task.name), ['Bill splitting', 'Study room booking', 'Library borrowing', 'Event registration'])
+})
+test('scripted auditing supports written tasks with no scripted findings', () => {
+  for (const task of tasks) assert.deepEqual(scriptedAudit('Describe the application.', task), [])
 })
 test('public task and live model context omit ground-truth answers and scoring', () => {
   for (const task of tasks) {
@@ -47,11 +49,11 @@ function request(body, origin = 'http://localhost:3000') {
   return new Request('http://localhost:3000/api/audit', { method: 'POST', headers: { 'Content-Type': 'application/json', origin }, body: JSON.stringify(body) })
 }
 test('audit route validates task, mode, prompt and cross-origin requests', async () => {
-  for (const b of [{ taskNumber: 999, prompt: 'hello', mode: 'scripted' }, { taskNumber: 1, prompt: '', mode: 'scripted' }, { taskNumber: 1, prompt: 'hello', mode: 'fake' }]) assert.equal((await audit(request(b))).status, 400)
-  assert.equal((await audit(request({ taskNumber: 1, prompt: 'hello', mode: 'scripted' }, 'https://external.example'))).status, 403)
-  const result = await audit(request({ taskNumber: 1, prompt: tasks[0].starterPrompt, mode: 'scripted' }))
+  for (const b of [{ taskNumber: 1, prompt: 'hello', mode: 'scripted' }, { taskNumber: 5, prompt: '', mode: 'scripted' }, { taskNumber: 5, prompt: 'hello', mode: 'fake' }]) assert.equal((await audit(request(b))).status, 400)
+  assert.equal((await audit(request({ taskNumber: 5, prompt: 'hello', mode: 'scripted' }, 'https://external.example'))).status, 403)
+  const result = await audit(request({ taskNumber: 5, prompt: 'Build a booking app.', mode: 'scripted' }))
   assert.equal(result.status, 200)
-  assert.equal((await result.json()).findings.length, 6)
+  assert.deepEqual((await result.json()).findings, [])
 })
 test('OpenAI adapter sends strict structured output and handles incomplete and quota responses', async () => {
   const previous = process.env.OPENAI_API_KEY
@@ -93,7 +95,7 @@ test('live inline audits use Luna for indexed highlights, then for the requested
     if (previous === undefined) delete process.env.OPENAI_API_KEY
     else process.env.OPENAI_API_KEY = previous
   })
-  const body = { taskNumber: 1, prompt: '🙂 Book a room. Book again.', mode: 'live' }
+  const body = { taskNumber: 5, prompt: '🙂 Book a room. Book again.', mode: 'live' }
   const scan = await audit(request({ ...body, stage: 'highlights' }))
   assert.equal(scan.status, 200)
   const { findings } = await scan.json()
@@ -145,4 +147,35 @@ test('inline anchoring preserves all three model categories without inventing fi
   const findings = anchorHighlights(prompt, words, types.map(type => ({ firstWord: 3, wordCount: 2, type })))
   assert.deepEqual(findings.map(finding => finding.type), types)
   assert.deepEqual(anchorHighlights(prompt, words, []), [])
+})
+
+test('chat streams categories and quotes for every finding and preserves the plain text format for older clients', async t => {
+  const previous = process.env.OPENAI_API_KEY
+  process.env.OPENAI_API_KEY = 'test-placeholder'
+  t.after(() => {
+    if (previous === undefined) delete process.env.OPENAI_API_KEY
+    else process.env.OPENAI_API_KEY = previous
+  })
+  const findings = [
+    { type: 'ambiguity', topic: 'Booking changes', question: 'Which changes are allowed?' },
+    { type: 'incompleteness', topic: 'Booking conflicts', question: 'What happens if two bookings overlap?' },
+  ].map(item => ({ ...item, excerpt: 'manage bookings', occurrence: 1, assumption: '' }))
+  const payload = JSON.stringify({ findings })
+  t.mock.method(globalThis, 'fetch', async () => new Response(
+    [payload.slice(0, 32), payload.slice(32)].map(delta => 'data: ' + JSON.stringify({ type: 'response.output_text.delta', delta }) + '\n\n').join(''),
+  ))
+  const chatRequest = accept => new Request('http://localhost:3000/api/chat', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Accept: accept },
+    body: JSON.stringify({ prompt: 'Students can manage bookings', taskNumber: 5, mode: 'live' }),
+  })
+  const structured = await chat(chatRequest('application/x-ndjson'))
+  assert.match(structured.headers.get('content-type'), /application\/x-ndjson/)
+  const rows = (await structured.text()).trim().split('\n').map(line => JSON.parse(line).finding)
+  assert.deepEqual(rows.map(({ type, excerpt }) => [type, excerpt]), [
+    ['ambiguity', 'manage bookings'],
+    ['incompleteness', 'manage bookings'],
+  ])
+  const legacy = await chat(chatRequest('text/plain'))
+  assert.match(legacy.headers.get('content-type'), /text\/plain/)
+  assert.match(await legacy.text(), /\[\[manage bookings\]\]/)
 })

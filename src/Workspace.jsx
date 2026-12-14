@@ -2,9 +2,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { post, rebaseFindings, segmentsFor } from './client-utils.js'
 import ConfirmSubmit from './ConfirmSubmit.jsx'
+import FeedbackGroups from './FeedbackGroups.jsx'
 
 const pauseMs = 200
-const issueLabels = { ambiguity: 'Ambiguity', incompleteness: 'Incompleteness', inconsistency: 'Inconsistency' }
 function underlined(prompt, findings) {
   return findings.filter(item => Number.isInteger(item.start) && item.end > item.start && item.start >= 0 && item.end <= prompt.length)
 }
@@ -20,7 +20,6 @@ export default function Workspace({ storageKey, task, condition, mode, onBusy })
   const [hover, setHover] = useState(null)
   const [detailBatch, setDetailBatch] = useState(null)
   const [detailRetry, setDetailRetry] = useState(0)
-  const [browse, setBrowse] = useState(null)
   const controller = useRef(null)
   const promptRef = useRef(null)
   const hideTimer = useRef(0)
@@ -47,15 +46,8 @@ export default function Workspace({ storageKey, task, condition, mode, onBusy })
   const currentAudit = [...draft.audits].reverse().find(item => item.prompt === draft.prompt && item.revision === auditRevision) || null
   const baseAudit = currentAudit || [...draft.audits].reverse().find(item => typeof item.prompt === 'string' && (!staged || item.revision === auditRevision))
   const liveFindings = currentAudit ? currentAudit.findings : baseAudit ? rebaseFindings(baseAudit.prompt, draft.prompt, baseAudit.findings) : []
-  const manual = condition === 'manual'
-  const snapshots = manual ? draft.audits.filter(item => item && item.revision === auditRevision && typeof item.prompt === 'string') : []
-  const latestSnapshot = snapshots[snapshots.length - 1]
-  const steps = !latestSnapshot ? [] : [...snapshots, ...(latestSnapshot.prompt === draft.prompt ? [] : [{ prompt: draft.prompt, findings: liveFindings }])]
-  const showHistory = steps.length > 1
-  const historyIndex = !showHistory ? 0 : browse == null ? steps.length - 1 : Math.max(0, Math.min(browse, steps.length - 1))
-  const viewingPast = showHistory && historyIndex < steps.length - 1
-  const shownPrompt = showHistory ? steps[historyIndex].prompt : draft.prompt
-  const findings = underlined(shownPrompt, showHistory ? steps[historyIndex].findings || [] : liveFindings)
+  const shownPrompt = draft.prompt
+  const findings = underlined(shownPrompt, liveFindings)
   function clearHover() {
     hoverSeen.current = null
     setHover(null)
@@ -73,7 +65,6 @@ export default function Workspace({ storageKey, task, condition, mode, onBusy })
       .then(result => {
         if (ctrl.signal.aborted) return
         if (staged) clearHover()
-        setBrowse(null)
         setDraft(d => ({
           ...d,
           audits: [...d.audits, { ...result, prompt, revision: auditRevision, at: new Date().toISOString() }],
@@ -88,7 +79,7 @@ export default function Workspace({ storageKey, task, condition, mode, onBusy })
       .finally(() => { if (controller.current === ctrl) { controller.current = null; setChecking(false) } })
   }
   useEffect(() => {
-    if (!ready || manual) return undefined
+    if (!ready) return undefined
     const prompt = draft.prompt
     if (!prompt.trim() || draft.audits.some(item => item.prompt === prompt && item.revision === auditRevision)) return undefined
     let cancelled = false
@@ -100,7 +91,7 @@ export default function Workspace({ storageKey, task, condition, mode, onBusy })
       controller.current = null
       setChecking(false)
     }
-  }, [ready, manual, draft.prompt, draft.audits, mode, task.number, auditRevision])
+  }, [ready, draft.prompt, draft.audits, mode, task.number, auditRevision])
   useEffect(() => {
     if (!ready || !staged || !currentAudit?.findings.length) return
     const ctrl = new AbortController()
@@ -172,11 +163,6 @@ export default function Workspace({ storageKey, task, condition, mode, onBusy })
     const place = `${key}:${Math.round(rect.left)}:${Math.round(rect.top)}`
     setHover(prev => prev?.place === place ? prev : { place, findings: group, left, top: above ? rect.top - 14 : below, above, arrow })
   }
-  function showStep(next) {
-    setHover(null)
-    setBrowse(next >= steps.length - 1 ? null : next)
-  }
-  const unchanged = snapshots.some(item => item.prompt === shownPrompt)
   const parts = segmentsFor(shownPrompt, findings)
   const currentDetails = detailBatch?.audit === currentAudit ? detailBatch : null
   const tooltipFindings = staged
@@ -185,30 +171,20 @@ export default function Workspace({ storageKey, task, condition, mode, onBusy })
       return { ...finding, ...detail }
     })
     : hover?.findings
-  const tooltipGroups = staged ? Object.entries(issueLabels).flatMap(([type, label]) => {
-    const items = tooltipFindings?.filter(item => item.type === type)
-    return items?.length ? [{ type, label, items }] : []
-  }) : []
   if (!ready) return <section className="card editor-card" role="status">Restoring draft…</section>
   return <section className="card editor-card">
     <div className="editor-heading"><h2>Write your prompt here</h2></div>
     {storageError && <p className="banner error" role="alert">{storageError}</p>}
     <div className="prompt-shell" onMouseMove={trackHover} onMouseLeave={scheduleHide}>
       <div className="prompt-backdrop" aria-hidden="true">{parts.map(part => { if (!part.text) return null; if (!part.findings.length) return <span key={part.start}>{part.text}</span>; const ids = part.findings.map(item => item.id); const active = hover?.findings?.some(item => ids.includes(item.id)); return <mark className={`lint-mark${active ? ' active' : ''}`} data-finding={ids.join(',')} key={part.start}>{part.text}</mark> })}{shownPrompt.endsWith('\n') ? '\n' : ''}{!shownPrompt && <span className="prompt-placeholder">Describe the feature and the decisions that matter…</span>}</div>
-      <textarea ref={promptRef} className="prompt-input" aria-label="Implementation prompt" value={shownPrompt} maxLength={20000} readOnly={viewingPast} onChange={e => edit(e.target.value)} spellCheck="false" placeholder="Describe the feature and the decisions that matter…" />
-      {checking && !viewingPast && <span className="spinner prompt-spinner" role="status" aria-label="Checking your prompt" />}
+      <textarea ref={promptRef} className="prompt-input" aria-label="Implementation prompt" value={shownPrompt} maxLength={20000} onChange={e => edit(e.target.value)} spellCheck="false" placeholder="Describe the feature and the decisions that matter…" />
+      {checking && <span className="spinner prompt-spinner" role="status" aria-label="Checking your prompt" />}
     </div>
-    <div className="actions">{manual && <span className="audit-wrap">{unchanged && !checking && <span className="audit-tip" role="tooltip">This text is the same. Type new text to audit.</span>}<button className="audit" type="button" disabled={!shownPrompt.trim() || checking || unchanged} onClick={() => auditNow(shownPrompt, 'button')}>{checking ? 'Auditing…' : 'Audit prompt'}</button></span>}<button type="button" disabled={!draft.prompt.trim() || submitting || submitted || viewingPast} onClick={() => setConfirming(true)}>{submitting ? 'Submitting…' : submitted ? 'Submitted' : 'Submit prompt'}</button>{showHistory && <span className="history-nav"><button type="button" aria-label="Previous prompt" disabled={historyIndex <= 0} onClick={() => showStep(historyIndex - 1)}>←</button><button type="button" aria-label="Next prompt" disabled={historyIndex >= steps.length - 1} onClick={() => showStep(historyIndex + 1)}>→</button></span>}</div>
+    <div className="actions"><button type="button" disabled={!draft.prompt.trim() || submitting || submitted} onClick={() => setConfirming(true)}>{submitting ? 'Submitting…' : submitted ? 'Submitted' : 'Submit prompt'}</button></div>
     <ConfirmSubmit open={confirming} busy={submitting} onCancel={() => { if (!submitting) setConfirming(false) }} onConfirm={submit} />
     {error && <p className="banner error" role="alert">{error}</p>}
     {hover && <div className={`lint-card${hover.above ? ' above' : ''}`} role="tooltip" style={{ left: hover.left, top: hover.top, '--arrow': `${hover.arrow}px` }} onMouseEnter={() => window.clearTimeout(hideTimer.current)} onMouseLeave={() => { setHover(null); hoverSeen.current = null }}>
-      {tooltipGroups.map(({ type, label, items }) => <div className="lint-category" key={type}>
-        <h3 className="lint-category-heading">{label}</h3>
-        {currentDetails?.details && items.map(item => <div className="lint-finding" key={item.id}>
-          {item.topic && <p className="topic">{item.topic}</p>}
-          <p>{item.question}</p>
-        </div>)}
-      </div>)}
+      {staged && <FeedbackGroups findings={tooltipFindings} />}
       {staged && !currentDetails && <p className="lint-feedback-status" role="status">Loading feedback…</p>}
       {currentDetails?.error && <div className="lint-feedback-status"><p>{currentDetails.error}</p><button type="button" onClick={() => {
         setDetailBatch(null)

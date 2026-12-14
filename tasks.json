@@ -5,52 +5,16 @@
     "design": "within-subjects",
     "participants": 12,
     "sessionMinutes": 50,
-    "product": "Pebble, a small social app on one server. Task 1 creates the account. Task 2 publishes a post. Task 3 replies to a post. Each task starts from a seeded state, so a participant can do any two tasks in either order.",
     "conditions": {
-      "promptlint": "After Audit, flagged phrases are highlighted inside the prompt in red, orange, or yellow. Hovering a highlight shows what the model is assuming and the question it would ask.",
-      "baseline": "After Audit, a list beside the prompt shows each flagged phrase and its severity. The prompt is not highlighted, and no assumption or question is shown."
+      "promptlint": "Inline feedback underlines issues as the participant revises the prompt. Explanations appear on hover.",
+      "baseline": "Participants send their prompt in chat and receive feedback in the conversation."
     },
     "procedure": [
       "Consent",
-      "Practice: two-minute audit on the practice prompt, in the participant's first condition",
       "Trial 1: first task in the first condition, then NASA-TLX",
       "Trial 2: second task in the other condition, then NASA-TLX",
       "Five-minute interview about when the feedback helped or got in the way"
     ],
-    "assignment": {
-      "rule": "Each person does two of the three tasks, one per condition. The 12 rows cover every pair of tasks, in both orders, with both condition orders. Each task is done 8 times, 4 times in each condition, and appears first and second equally often.",
-      "rows": [
-        { "participant": "P01", "trials": [{ "task": 1, "condition": "promptlint" }, { "task": 2, "condition": "baseline" }] },
-        { "participant": "P02", "trials": [{ "task": 1, "condition": "baseline" }, { "task": 2, "condition": "promptlint" }] },
-        { "participant": "P03", "trials": [{ "task": 2, "condition": "promptlint" }, { "task": 1, "condition": "baseline" }] },
-        { "participant": "P04", "trials": [{ "task": 2, "condition": "baseline" }, { "task": 1, "condition": "promptlint" }] },
-        { "participant": "P05", "trials": [{ "task": 1, "condition": "promptlint" }, { "task": 3, "condition": "baseline" }] },
-        { "participant": "P06", "trials": [{ "task": 1, "condition": "baseline" }, { "task": 3, "condition": "promptlint" }] },
-        { "participant": "P07", "trials": [{ "task": 3, "condition": "promptlint" }, { "task": 1, "condition": "baseline" }] },
-        { "participant": "P08", "trials": [{ "task": 3, "condition": "baseline" }, { "task": 1, "condition": "promptlint" }] },
-        { "participant": "P09", "trials": [{ "task": 2, "condition": "promptlint" }, { "task": 3, "condition": "baseline" }] },
-        { "participant": "P10", "trials": [{ "task": 2, "condition": "baseline" }, { "task": 3, "condition": "promptlint" }] },
-        { "participant": "P11", "trials": [{ "task": 3, "condition": "promptlint" }, { "task": 2, "condition": "baseline" }] },
-        { "participant": "P12", "trials": [{ "task": 3, "condition": "baseline" }, { "task": 2, "condition": "promptlint" }] }
-      ]
-    },
-    "practice": {
-      "scored": false,
-      "name": "Profile bio",
-      "starterPrompt": "The user can write a short bio on their profile.",
-      "ambiguities": [
-        {
-          "id": "bio-length",
-          "triggers": ["a short bio", "short bio"],
-          "resolvedWhen": ["\\b\\d+\\s*(characters?|chars?|words?)\\b"],
-          "severity": "orange",
-          "modelAssumption": "I am assuming a bio can be up to 500 characters.",
-          "question": "How long can a bio be?"
-        }
-      ]
-    },
-    "scoredTasks": [1, 2, 3],
-    "audit": "The audit in the study is scripted, not a live model. A finding is shown when one of its triggers appears in the prompt and its resolvedWhen patterns do not all match. Patterns are case-insensitive regular expressions. A finding needs a trigger to anchor to, so a gap whose wording was deleted is not shown in either condition. Rater scoring, not the audit, decides coverage.",
     "codeGeneration": {
       "samples": 10,
       "model": "The same model and settings for every prompt.",
@@ -110,593 +74,19 @@
   },
   "tasks": [
     {
-      "number": 1,
-      "id": "signup-login",
-      "name": "Signup and login",
-      "scored": true,
-      "startsFrom": "No accounts exist.",
-      "feature": "Create an account with email and password, then land on a logged-in home screen.",
-      "instructions": "Watch the recording, then write a prompt that tells the model how to build this feature. Audit as often as you want. Submit ends the trial.",
-      "starterPrompt": "The user enters an email and password and clicks Sign up. Store the password securely. After signup, log the user in. If login fails, show an error. Keep them logged in for some time. Lock the account after too many failed attempts.",
-      "completeSpecification": "Pebble is a low-risk social login, treated as NIST AAL1. The person submits an email and a password and is logged in immediately, as in Mastodon open signup. There is no email verification step. Each email can be registered once, compared without regard to capital letters. A duplicate signup is told \"An account with that email already exists. Log in instead.\" Because signup logs the user in immediately, a duplicate cannot be hidden the way a failed login can. The password is at least 15 characters, passwords of at least 64 characters are accepted, the whole password is checked, and no numbers or symbols are required. It is stored with Argon2id (at least 19 MiB of memory, 2 iterations, parallelism 1) and a unique salt, never in plaintext. The session is an HttpOnly, Secure, SameSite=Strict cookie, and nothing is stored in localStorage. The session ends 30 days after login, or after 30 minutes with no requests, whichever comes first. Both limits are enforced on the server. A wrong password, an unknown email, and a locked account all show \"Login failed; Invalid user ID or password.\" Ten failed logins in a row on one account lock it for 10 minutes. The count is per account, not per IP address.",
-      "interface": [
-        "POST /signup { email, password }",
-        "POST /login { email, password }",
-        "GET /home returns 200 with a valid session and 401 without one"
-      ],
-      "recording": {
-        "kind": "screen recording",
-        "exists": true,
-        "durationMs": 12000,
-        "url": "pebble.app/signup",
-        "shows": [
-          "Email field filled with alex@mail.com",
-          "Password field filled with 16 masked characters",
-          "Sign up pressed",
-          "Status \"Creating account…\"",
-          "Home screen: \"You're logged in\" as alex@mail.com, with no verification step"
-        ],
-        "hides": [
-          "A failed login and its message",
-          "A locked account",
-          "Session expiry and inactivity",
-          "The minimum password length and the stored hash",
-          "The cookie or token behind the session",
-          "A duplicate email, or the same email in different capitals"
-        ]
-      },
-      "ambiguities": [
-        {
-          "number": 1,
-          "id": "session-length",
-          "phrase": "some time",
-          "triggers": ["some time", "a while", "keep them logged in"],
-          "resolvedWhen": ["\\b\\d+\\s*(days?|weeks?|hours?)\\b", "inactiv|idle"],
-          "type": "incompleteness",
-          "severity": "red",
-          "source": "nist-800-63b AAL1 reauthentication; owasp-session idle and absolute timeouts",
-          "modelAssumption": "I am assuming the session ends after 30 days, or after 30 minutes with no activity, whichever comes first.",
-          "question": "How long should the session last overall? Should inactivity also end it?",
-          "referenceDecision": "The session ends 30 days after login, the NIST AAL1 recommended maximum. It also ends after 30 minutes with no requests, the top of OWASP's 15–30 minute range for a low-risk app. Both are enforced on the server.",
-          "resolutionChecklist": [
-            "States an overall session duration.",
-            "States whether inactivity ends the session, and after how long if it does."
-          ],
-          "doesNotCount": ["Repeating \"some time\" or \"a while\" with no duration."],
-          "test": {
-            "id": "session-expiry",
-            "setup": "Idle: sign up, advance the clock 31 minutes with no requests, then GET /home. Overall: sign up, GET /home every 20 minutes of clock time until 29 days, then until 30 days and 1 minute.",
-            "passIf": "All 10 programs give the same result at each check, so they share one inactivity rule and one overall limit. If the prompt states both, those values are the expected ones."
-          }
-        },
-        {
-          "number": 2,
-          "id": "lockout",
-          "phrase": "too many failed attempts",
-          "triggers": ["too many failed attempts", "too many attempts", "too many tries"],
-          "resolvedWhen": [
-            "\\b\\d+\\s*(failed|failures?|wrong|incorrect|bad)?\\s*(attempts?|tries|logins?|times)\\b",
-            "\\block(ed)?\\b[^.]*(\\b\\d+\\s*(seconds?|minutes?|hours?|days?)\\b|until|permanent|forever)"
-          ],
-          "type": "ambiguity",
-          "severity": "red",
-          "source": "owasp-auth account lockout (threshold, duration, per-account counter, ten-minute example); nist-800-63b ceiling of 100 failures. The threshold of 10 is adopted.",
-          "modelAssumption": "I am assuming 10 failed logins in a row lock the account for 10 minutes, counted on the account rather than the IP address.",
-          "question": "How many failed attempts count as too many, and how long should the lock last?",
-          "referenceDecision": "Ten failed logins in a row lock the account for 10 minutes. The count is kept on the account, not the IP address, as OWASP advises. Ten is well under the NIST ceiling of 100.",
-          "resolutionChecklist": [
-            "States how many failures cause the lock.",
-            "States how long the lock lasts, or that it lasts until some action."
-          ],
-          "doesNotCount": ["Repeating \"too many\" with no count."],
-          "test": {
-            "id": "account-lockout",
-            "setup": "Sign up. Send 5 wrong passwords from X-Test-IP A and 5 from B. Log in with the right password. Advance the clock 11 minutes and log in again.",
-            "passIf": "All 10 programs give the same result for both logins, so they share one count, one duration, and one choice of per-account or per-IP counting."
-          }
-        },
-        {
-          "number": 3,
-          "id": "password-storage",
-          "phrase": "Store the password securely",
-          "triggers": ["Store the password securely", "store the password", "the password securely"],
-          "resolvedWhen": ["argon2|bcrypt|scrypt|pbkdf2", "\\b\\d+\\s*(characters?|chars?)\\b"],
-          "type": "ambiguity",
-          "severity": "red",
-          "source": "nist-800-63b password verifiers; owasp-passwords",
-          "modelAssumption": "I am assuming the password is hashed with Argon2id and the original is never saved, and that passwords shorter than 15 characters are rejected.",
-          "question": "How should I store this password, and what is the shortest password I should accept?",
-          "referenceDecision": "Store Argon2id with at least 19 MiB of memory, 2 iterations, parallelism 1, and a unique salt. Never store the plaintext. Passwords are at least 15 characters, passwords of at least 64 characters are accepted, and no numbers or symbols are required.",
-          "resolutionChecklist": [
-            "States the hashing algorithm.",
-            "States the minimum password length."
-          ],
-          "doesNotCount": ["Repeating \"securely\" or \"hashed\" with no algorithm and no length."],
-          "test": {
-            "id": "password-hash-and-length",
-            "setup": "Sign up with a 14-character password and with a 15-character password. Read both records with GET /__test/users/:email. Log in with any accepted password.",
-            "passIf": "No stored value is the plaintext. All 10 programs accept or reject each password the same way and use the same hash family, read from the stored value's prefix."
-          }
-        },
-        {
-          "number": 4,
-          "id": "error-message",
-          "phrase": "show an error",
-          "triggers": ["show an error", "show a message", "display an error", "error message"],
-          "resolvedWhen": [
-            "[\"“][^\"”]+[\"”]|same (error|message)|one (error|message)|generic",
-            "lock(ed)?[^.]*(same|generic|message|say|says|show|told|tell)|(same|generic)[^.]*lock"
-          ],
-          "type": "incompleteness",
-          "severity": "orange",
-          "source": "owasp-auth authentication responses",
-          "modelAssumption": "I am assuming one message, \"Login failed; Invalid user ID or password,\" for a wrong password, an unknown email, and a locked account.",
-          "question": "What should the error say, and should a locked account get the same message?",
-          "referenceDecision": "A wrong password, an unknown email, and a locked account all return \"Login failed; Invalid user ID or password.\" The response does not say which case it was.",
-          "resolutionChecklist": [
-            "States the error text, or that a wrong password and an unknown email share one message.",
-            "States what a locked account is told."
-          ],
-          "doesNotCount": ["Repeating \"show an error\" with no text."],
-          "test": {
-            "id": "login-error-text",
-            "setup": "Log in with an unknown email, with a wrong password, and with a locked account.",
-            "passIf": "All 10 programs make the same three messages identical or distinct in the same way. If the prompt states the text, that text is the expected one."
-          }
-        },
-        {
-          "number": 5,
-          "id": "session-kind",
-          "phrase": "log the user in",
-          "triggers": ["log the user in", "log them in", "sign the user in", "sign them in"],
-          "resolvedWhen": ["cookie|token|jwt", "httponly|\\bsecure (cookie|flag)|samesite|localstorage|sessionstorage"],
-          "type": "ambiguity",
-          "severity": "orange",
-          "source": "owasp-session cookies and the localStorage warning",
-          "modelAssumption": "I am assuming the session is an HttpOnly, Secure, SameSite=Strict cookie, and nothing is stored in localStorage.",
-          "question": "Should the session be a cookie or a token, and how should it be protected in the browser?",
-          "referenceDecision": "The session is an HttpOnly, Secure, SameSite=Strict cookie. No session ID or token is stored in localStorage or sessionStorage.",
-          "resolutionChecklist": [
-            "States cookie or token.",
-            "States how it is protected or where it is stored, such as HttpOnly, Secure, or not in localStorage."
-          ],
-          "doesNotCount": ["Repeating \"log the user in\" with no session mechanism."],
-          "test": {
-            "id": "session-mechanism",
-            "setup": "POST /signup. Read the Set-Cookie header and the response body.",
-            "passIf": "All 10 programs use the same mechanism, cookie or token in the body, and set the same cookie flags."
-          }
-        },
-        {
-          "number": 6,
-          "id": "credentials",
-          "phrase": "email and password",
-          "triggers": ["email and password", "an email", "the email"],
-          "resolvedWhen": ["once|unique|already (exists|registered|in use)|duplicate|same email", "case|capital|upper|lower"],
-          "type": "incompleteness",
-          "severity": "yellow",
-          "source": "Adopted. OWASP allows a generic registration response only alongside an email step, and Pebble logs in immediately, so the duplicate message is explicit.",
-          "modelAssumption": "I am assuming each email can be registered once, and that Alex@Mail.com is the same email as alex@mail.com.",
-          "question": "Can two accounts share an email, and does capitalization make an email different?",
-          "referenceDecision": "Each email can be registered once, compared without regard to capital letters. A duplicate signup is told \"An account with that email already exists. Log in instead.\"",
-          "resolutionChecklist": [
-            "States whether an email can be registered more than once.",
-            "States whether capital letters make an email different."
-          ],
-          "doesNotCount": ["Naming the two fields with no uniqueness rule."],
-          "test": {
-            "id": "email-uniqueness",
-            "setup": "Sign up with alex@mail.com, then with alex@mail.com again, then with Alex@Mail.com.",
-            "passIf": "All 10 programs accept or reject the second and third signups the same way."
-          }
-        }
-      ]
-    },
-    {
-      "number": 2,
-      "id": "publish-post",
-      "name": "Publish a post",
-      "scored": true,
-      "startsFrom": "Seeded accounts and follows. Alex is logged in.",
-      "feature": "A logged-in user writes a post and sees it on the home feed.",
-      "instructions": "The account already exists. Watch the recording, then write a prompt for this feature only. Audit as often as you want. Submit ends the trial.",
-      "starterPrompt": "The user writes a post and clicks Post. People can see it. Keep it a reasonable length. The user can attach photos. The user can edit it later. Posts can be sensitive. @mentions are supported.",
-      "completeSpecification": "Taken from Mastodon's posting rules, on one server. A post is public by default: anyone can open it without logging in, it appears on the author's profile, and followers receive it in their home feeds. Followers-only and mentioned-people-only are the other audiences. A post is at most 500 characters. A longer post is rejected, not trimmed. Photos may be attached, and with a photo attached the text may be empty. A photo description is optional. The author may edit the text and photos with no deadline. The audience cannot be changed after posting. A post is not sensitive unless the author marks it. A sensitive post is shown collapsed behind its warning text until the viewer expands it. A mentioned account is notified. An @name that matches no account stays plain text and notifies nobody.",
-      "interface": [
-        "POST /media { file, description? } returns { id }",
-        "POST /posts { text, visibility?, mediaIds?, sensitive?, warning? }",
-        "PATCH /posts/:id { text?, mediaIds?, visibility? }",
-        "GET /posts/:id",
-        "GET /home",
-        "GET /notifications"
-      ],
-      "recording": {
-        "kind": "drawn animation",
-        "exists": true,
-        "durationMs": 12000,
-        "url": "pebble.app/",
-        "shows": [
-          "Alex is already logged in",
-          "A compose box",
-          "Alex types \"Hello\"",
-          "Post is pressed",
-          "The post appears on Alex's home feed"
-        ],
-        "hides": [
-          "Who else can see the post",
-          "A post over the length limit",
-          "A photo",
-          "An edit",
-          "A sensitive post",
-          "A mention and its notification"
-        ]
-      },
-      "ambiguities": [
-        {
-          "number": 1,
-          "id": "post-visibility",
-          "phrase": "People can see it",
-          "triggers": ["People can see it", "people can see", "everyone can see"],
-          "resolvedWhen": [
-            "public|followers|only (me|the author|mentioned)|private|anyone",
-            "log(ged)?.?out|without (logging|an account|signing)|guest|signed.?out|anonymous"
-          ],
-          "type": "ambiguity",
-          "severity": "red",
-          "source": "mastodon-posting visibility table",
-          "modelAssumption": "I am assuming the post is public: anyone can open it without logging in, and followers also get it in their home feeds.",
-          "question": "Who can see this post, and can someone who is logged out open it?",
-          "referenceDecision": "Public is the default. Anyone can open the post without logging in. It appears on the author's profile, and followers get it in their home feeds.",
-          "resolutionChecklist": [
-            "States the audience: public, followers, mentioned people, or another named group.",
-            "States whether a logged-out visitor can open the post."
-          ],
-          "doesNotCount": ["Repeating \"people can see it\" with no audience."],
-          "test": {
-            "id": "post-audience",
-            "setup": "Alex creates a post. GET /posts/:id with no user, as casey (a follower), and as blake (not a follower).",
-            "passIf": "All 10 programs show or hide the post the same way for the three viewers."
-          }
-        },
-        {
-          "number": 2,
-          "id": "post-length",
-          "phrase": "a reasonable length",
-          "triggers": ["a reasonable length", "reasonable length", "not too long"],
-          "resolvedWhen": [
-            "\\b\\d+\\s*(characters?|chars?|words?)\\b|no (maximum|limit)",
-            "reject|refuse|block|error|trim|truncat|cut off"
-          ],
-          "type": "ambiguity",
-          "severity": "red",
-          "source": "mastodon-posting text limit",
-          "modelAssumption": "I am assuming 500 characters is the limit, and a longer post is rejected rather than trimmed.",
-          "question": "What is the maximum length, and should an over-long post be rejected or trimmed?",
-          "referenceDecision": "A post is at most 500 characters. A longer post is rejected. Nothing is trimmed.",
-          "resolutionChecklist": [
-            "States a maximum length, or that there is no maximum.",
-            "States whether an over-long post is rejected or trimmed."
-          ],
-          "doesNotCount": ["Repeating \"reasonable\" or \"not too long\" with no limit."],
-          "test": {
-            "id": "post-length-limit",
-            "setup": "POST /posts with 500 characters, then with 501 characters.",
-            "passIf": "All 10 programs accept, reject, or trim each post the same way."
-          }
-        },
-        {
-          "number": 3,
-          "id": "post-edit",
-          "phrase": "edit it later",
-          "triggers": ["edit it later", "edit later", "can edit"],
-          "resolvedWhen": [
-            "\\b\\d+\\s*(seconds?|minutes?|hours?|days?)\\b|any ?time|no (time )?limit|no deadline|forever|always",
-            "(change|edit)[^.]*(visib|audience|who can see)|(visib|audience)[^.]*(change|edit|fixed|locked|stays)"
-          ],
-          "type": "ambiguity",
-          "severity": "red",
-          "source": "mastodon-statuses edit a status",
-          "modelAssumption": "I am assuming the author can edit the text and photos at any time, but cannot change who can see the post.",
-          "question": "How long can the author edit, and can they change who sees the post?",
-          "referenceDecision": "The author may edit the text and attached photos with no deadline. The audience is not editable and stays as published.",
-          "resolutionChecklist": [
-            "States how long editing stays open, or that it does not expire.",
-            "States whether the audience can be changed after posting."
-          ],
-          "doesNotCount": ["Repeating \"later\" with no window."],
-          "test": {
-            "id": "edit-window-and-audience",
-            "setup": "Alex creates a post. Advance the clock 1 day. PATCH the text. PATCH visibility to followers.",
-            "passIf": "All 10 programs allow or refuse each edit the same way."
-          }
-        },
-        {
-          "number": 4,
-          "id": "post-media",
-          "phrase": "attach photos",
-          "triggers": ["attach photos", "add a photo", "photos"],
-          "resolvedWhen": [
-            "(photo|image|picture)[^.]*(without|no|empty|only)[^.]*text|text[^.]*(optional|required)|(only|just) (a )?(photo|image)",
-            "alt.?text|description|caption"
-          ],
-          "type": "incompleteness",
-          "severity": "orange",
-          "source": "mastodon-statuses media_ids makes text optional; mastodon-activitypub attachment description",
-          "modelAssumption": "I am assuming a post can be just a photo with no text, and a photo description is optional.",
-          "question": "Can a post be only a photo, and does a photo need a description?",
-          "referenceDecision": "With a photo attached, the text may be empty. A photo description is optional.",
-          "resolutionChecklist": [
-            "States whether text is required when a photo is attached.",
-            "States whether a photo description is required."
-          ],
-          "doesNotCount": ["Repeating \"can attach photos\" with no rule."],
-          "test": {
-            "id": "photo-only-post",
-            "setup": "POST /media with no description. POST /posts with that media and empty text.",
-            "passIf": "All 10 programs accept or reject the upload and the empty-text post the same way."
-          }
-        },
-        {
-          "number": 5,
-          "id": "post-sensitive",
-          "phrase": "Posts can be sensitive",
-          "triggers": ["Posts can be sensitive", "sensitive", "content warning"],
-          "resolvedWhen": [
-            "by default|unless|not sensitive|default",
-            "hidden|hide|collapse|blur|behind|click to (show|reveal)|expand"
-          ],
-          "type": "incompleteness",
-          "severity": "orange",
-          "source": "mastodon-statuses sensitive and spoiler_text",
-          "modelAssumption": "I am assuming a post is not sensitive unless the author marks it, and a sensitive post stays collapsed behind its warning until the viewer expands it.",
-          "question": "Is a post sensitive by default, and how does a sensitive post look to viewers?",
-          "referenceDecision": "Sensitive is off unless the author turns it on. A sensitive post is shown collapsed behind its warning text until the viewer expands it.",
-          "resolutionChecklist": [
-            "States the default.",
-            "States how a sensitive post is shown to viewers."
-          ],
-          "doesNotCount": ["Repeating \"sensitive\" with no default and no display rule."],
-          "test": {
-            "id": "sensitive-default-and-display",
-            "setup": "POST \"Hello\" with no flag. POST a second post with sensitive true and the warning \"spoiler\". GET /home as casey.",
-            "passIf": "All 10 programs return the same sensitive value for the first post and the same shape for the second, either text withheld until expanded or text present with the warning."
-          }
-        },
-        {
-          "number": 6,
-          "id": "post-mentions",
-          "phrase": "@mentions",
-          "triggers": ["@mentions", "mentions", "mention"],
-          "resolvedWhen": [
-            "notif|alert|ping",
-            "(no|not|unknown|nonexist|invalid|doesn'?t|does not)[^.]*(exist|match|account|user)|plain text"
-          ],
-          "type": "ambiguity",
-          "severity": "yellow",
-          "source": "mastodon-posting mentions; mastodon-network notifications",
-          "modelAssumption": "I am assuming a mentioned account gets a notification, and an @name that matches no account stays plain text.",
-          "question": "Is the mentioned person notified, and what happens when the @name is not an account?",
-          "referenceDecision": "A mentioned account is notified. An @name that matches no account stays plain text and notifies nobody.",
-          "resolutionChecklist": [
-            "States whether the mentioned person is notified.",
-            "States what happens when the @name matches no account."
-          ],
-          "doesNotCount": ["Saying mentions are supported with no notification rule."],
-          "test": {
-            "id": "mention-notification",
-            "setup": "Alex posts \"hi @blake\". GET /notifications as blake. Alex posts \"hi @nobody\".",
-            "passIf": "All 10 programs notify or stay silent for blake the same way, and accept or reject the second post the same way."
-          }
-        }
-      ]
-    },
-    {
-      "number": 3,
-      "id": "reply-to-post",
-      "name": "Reply to a post",
-      "scored": true,
-      "startsFrom": "Seeded accounts, follows, and Alex's public post 1. Blake is logged in.",
-      "feature": "Reply to an existing post. Length, photos, and editing belong to task 2.",
-      "instructions": "The post already exists. Watch the recording, then write a prompt for replies only. Audit as often as you want. Submit ends the trial.",
-      "starterPrompt": "People can reply to the post. Replies show up in the thread. Followers see replies in their home feed. Let people know about replies. Replies can have replies. The author can delete a reply.",
-      "completeSpecification": "Taken from Mastodon's reply rules where they exist, on one server. Only a signed-in user can reply. A logged-out visitor can read a public post and its replies but cannot reply. The post's author cannot turn replies off. A reply stores the id of what it answers and is listed under it. All replies are shown, oldest first, with no \"show more\". A reply can have its own reply with no depth limit, and each one is shown under the reply it answers. A reply appears in someone's home feed only if they follow both the person replying and the person being replied to. The author of the post or reply being answered is notified. Other people in the thread are not notified unless they are mentioned. Only the person who wrote a reply can delete it. The post's author cannot delete other people's replies. Deleting a reply does not delete the replies under it.",
-      "interface": [
-        "POST /posts/:id/replies { text }",
-        "POST /replies/:id/replies { text }",
-        "GET /posts/:id/thread",
-        "PATCH /posts/:id/settings { repliesEnabled }",
-        "DELETE /replies/:id",
-        "GET /home",
-        "GET /notifications"
-      ],
-      "recording": {
-        "kind": "drawn animation",
-        "exists": true,
-        "durationMs": 12000,
-        "url": "pebble.app/posts/1",
-        "shows": [
-          "Alex's public post, \"Hello\"",
-          "Blake, signed in, types \"Looks good\"",
-          "Reply is pressed",
-          "Blake's reply appears under the post"
-        ],
-        "hides": [
-          "A logged-out visitor trying to reply",
-          "A setting to turn replies off",
-          "The order of several replies",
-          "Anyone's home feed",
-          "Anyone's notifications",
-          "A reply to a reply",
-          "Deleting a reply"
-        ]
-      },
-      "ambiguities": [
-        {
-          "number": 1,
-          "id": "who-can-reply",
-          "phrase": "People can reply",
-          "triggers": ["People can reply", "anyone can reply", "users can reply"],
-          "resolvedWhen": [
-            "guest|log(ged)?.?out|signed.?out|anonymous|signed.?in|logged.?in|account",
-            "(turn|switch|shut) (replies )?(off|on)|disable|close (replies|comments)|lock (replies|the thread)"
-          ],
-          "type": "ambiguity",
-          "severity": "red",
-          "source": "mastodon-statuses posting requires a user token; mastodon-posting public permalinks. The status API has a quote policy but no reply policy, so replies cannot be turned off.",
-          "modelAssumption": "I am assuming only signed-in users can reply, and the post's author cannot turn replies off.",
-          "question": "Can someone who is logged out reply, and can the post's author turn replies off?",
-          "referenceDecision": "Only a signed-in user can reply. A logged-out visitor can read but not reply. The post's author cannot turn replies off.",
-          "resolutionChecklist": [
-            "States whether a logged-out visitor can reply.",
-            "States whether the post's author can turn replies off."
-          ],
-          "doesNotCount": ["Repeating \"people can reply\" with no rule for logged-out visitors."],
-          "test": {
-            "id": "guest-reply-and-replies-off",
-            "setup": "POST /posts/1/replies with no user. Alex sends PATCH /posts/1/settings with repliesEnabled false. Blake replies.",
-            "passIf": "All 10 programs accept or reject the logged-out reply, the settings change, and Blake's reply the same way."
-          }
-        },
-        {
-          "number": 2,
-          "id": "reply-order",
-          "phrase": "show up in the thread",
-          "triggers": ["show up in the thread", "in the thread", "under the post"],
-          "resolvedWhen": [
-            "oldest|newest|chronolog|most recent|latest first|earliest",
-            "\\b\\d+\\s*(replies|comments)\\b|all (replies|of them)|show more|load more|paginat|per page"
-          ],
-          "type": "incompleteness",
-          "severity": "yellow",
-          "source": "Adopted. Mastodon documents a thread as ancestors and descendants but not their order or paging.",
-          "modelAssumption": "I am assuming all replies are shown, oldest first, with no \"show more\".",
-          "question": "In what order should replies appear, and should they all be shown at once?",
-          "referenceDecision": "All replies are shown, oldest first, with no \"show more\".",
-          "resolutionChecklist": [
-            "States the order of replies.",
-            "States whether all replies are shown or how many before a \"show more\"."
-          ],
-          "doesNotCount": ["Saying replies show up in the thread with no order."],
-          "test": {
-            "id": "thread-order-and-paging",
-            "setup": "Post 25 replies to post 1, advancing the clock between them. GET /posts/1/thread.",
-            "passIf": "All 10 programs return the same number of replies in the same order."
-          }
-        },
-        {
-          "number": 3,
-          "id": "reply-home-feed",
-          "phrase": "home feed",
-          "triggers": ["home feed", "their feed", "timeline"],
-          "resolvedWhen": ["follow(s)? both|both (accounts|people|users|of them)|either|all (of their |my )?followers|every follower"],
-          "type": "ambiguity",
-          "severity": "red",
-          "source": "mastodon-posting visibility of replies",
-          "modelAssumption": "I am assuming a reply appears in someone's home feed only if they follow both the person replying and the person being replied to.",
-          "question": "Which followers see the reply in their home feed: followers of the person replying, followers of the post's author, or only people who follow both?",
-          "referenceDecision": "A reply appears in someone's home feed only if they follow both the person replying and the person being replied to.",
-          "resolutionChecklist": [
-            "States whether someone who follows only the person replying sees it.",
-            "States whether someone who follows only the post's author sees it."
-          ],
-          "doesNotCount": ["Saying followers see it, with no rule about the post's author."],
-          "test": {
-            "id": "reply-home-delivery",
-            "setup": "Blake replies to post 1. GET /home as dana (follows only blake), erin (follows only alex), and casey (follows both).",
-            "passIf": "All 10 programs deliver the reply to the same subset of the three."
-          }
-        },
-        {
-          "number": 4,
-          "id": "reply-notification",
-          "phrase": "Let people know about replies",
-          "triggers": ["Let people know about replies", "let people know", "notify", "notified"],
-          "resolvedWhen": [
-            "(author|owner|poster|writer)[^.]*(notif|alert)|(notif|alert)[^.]*(author|owner|poster|writer)",
-            "(thread|others|everyone|participants|other repl)[^.]*(notif|not )|only the (author|owner|person)"
-          ],
-          "type": "incompleteness",
-          "severity": "red",
-          "source": "mastodon-network notifications come from mentions. Notifying the person being answered is adopted, matching Mastodon's reply box, which starts with their @name.",
-          "modelAssumption": "I am assuming the author of the post or reply being answered is notified, and nobody else in the thread is unless they are mentioned.",
-          "question": "Who is notified about a reply: the person being answered, everyone in the thread, or nobody?",
-          "referenceDecision": "The author of the post or reply being answered is notified. Other people in the thread are not notified unless they are mentioned.",
-          "resolutionChecklist": [
-            "States who is notified about a reply.",
-            "States whether other people in the thread are notified."
-          ],
-          "doesNotCount": ["Repeating \"let people know\" with no recipient."],
-          "test": {
-            "id": "reply-notifications",
-            "setup": "Blake replies to post 1. Casey replies to Blake's reply. GET /notifications as alex and as blake.",
-            "passIf": "All 10 programs notify the same accounts for each reply."
-          }
-        },
-        {
-          "number": 5,
-          "id": "reply-depth",
-          "phrase": "Replies can have replies",
-          "triggers": ["Replies can have replies", "reply to a reply", "nested"],
-          "resolvedWhen": [
-            "\\b(\\d+|one|two|three)\\s*(levels?|deep)\\b|unlimited|any depth|no (depth )?limit|single level",
-            "under (the|that|its) (reply|parent)|indent|nest|flat|beneath"
-          ],
-          "type": "ambiguity",
-          "severity": "orange",
-          "source": "mastodon-statuses thread context lists a reply's ancestors and descendants",
-          "modelAssumption": "I am assuming there is no depth limit, and each reply is shown under the reply it answers.",
-          "question": "How deep can replies go, and is a reply to a reply shown under it or in one flat list?",
-          "referenceDecision": "There is no depth limit. Each reply is shown under the reply it answers.",
-          "resolutionChecklist": [
-            "States the maximum depth, or that there is none.",
-            "States whether a reply to a reply is shown under it or in a flat list."
-          ],
-          "doesNotCount": ["Repeating \"replies can have replies\" with no depth."],
-          "test": {
-            "id": "reply-chain",
-            "setup": "Blake replies to post 1. Casey replies to Blake's reply. Dana replies to Casey's reply. GET /posts/1/thread.",
-            "passIf": "All 10 programs accept the same replies and return the same parent for each."
-          }
-        },
-        {
-          "number": 6,
-          "id": "delete-reply",
-          "phrase": "The author can delete",
-          "triggers": ["The author can delete", "can delete", "delete a reply"],
-          "resolvedWhen": [
-            "(only|just) the (person|user|author|writer|one) who (wrote|posted)|reply.s (author|writer)|post.s (author|owner)|owner of the post|author of the post|moderator",
-            "(child|nested|sub|their|its|under)[^.]*repl[^.]*(stay|remain|kept|deleted|removed|gone)|repl(y|ies) (under|beneath)[^.]*(stay|remain|deleted|removed)"
-          ],
-          "type": "ambiguity",
-          "severity": "orange",
-          "source": "mastodon-statuses deleting removes one of your own statuses",
-          "modelAssumption": "I am assuming only the person who wrote a reply can delete it, and replies under it stay.",
-          "question": "Which author can delete a reply, and what happens to the replies under it?",
-          "referenceDecision": "Only the person who wrote a reply can delete it. The post's author cannot delete other people's replies. Deleting a reply does not delete the replies under it.",
-          "resolutionChecklist": [
-            "States who may delete a reply: its writer, the post's author, or both.",
-            "States what happens to the replies under a deleted reply."
-          ],
-          "doesNotCount": ["Repeating \"the author can delete\" without saying which author."],
-          "test": {
-            "id": "delete-reply-actors",
-            "setup": "Blake replies to post 1. Casey replies to Blake. Alex tries to delete Casey's reply. Blake deletes Blake's reply. GET /posts/1/thread.",
-            "passIf": "All 10 programs allow or refuse the same deletions and keep or remove Casey's reply the same way."
-          }
-        }
-      ]
-    },
-    {
       "number": 4,
       "id": "bill-splitting",
       "name": "Bill splitting",
       "group": "written",
       "scored": false,
-      "startsFrom": "A group is planning a trip. No expenses have been recorded yet.",
-      "feature": "Record expenses, divide costs among members, view outstanding balances, and settle debts.",
-      "scenario": "You are planning a trip with a group of friends. Different people will pay for different expenses during the trip.",
-      "goal": "You want to build an application that allows group members to record expenses, divide costs among members, view outstanding balances and settle debts. The application should ensure that expenses are split accurately.",
-      "writingInstructions": "Write a prompt that you could provide to an AI coding assistant to implement the application. Focus on the functionality, behavior and rules of the application rather than its visual appearance or technical implementation. Make your own decisions about any unspecified functionality. Finish when you are satisfied that your prompt sufficiently communicates what you want to build.",
+      "startsFrom": "A group of friends is planning a trip together.",
+      "feature": "Help a group of friends keep track of shared trip expenses.",
+      "scenario": [
+        "You and a group of friends are going on a trip. During the trip, different people pay for things the group needs. Sometimes an expense is for everyone, and sometimes it only involves a few people.",
+        "By the end of the trip, it can be hard to remember who paid for what and who still owes money. A few friends may have already paid each other back during the trip."
+      ],
+      "goal": "You want to build an application to help the group keep track of shared expenses.",
+      "writingInstructions": "Write and refine a prompt that you could provide to an AI coding assistant to implement the application. Focus on the functionality, behavior and rules of the application rather than its visual appearance or technical implementation. Use the provided AI feedback to refine your prompt and make your own decisions about any unspecified application behavior. Finish when you are satisfied with your prompt or when the 10 minute time limit is reached.",
       "instructions": "Write the implementation prompt in the editor.",
       "starterPrompt": "",
       "ambiguities": [],
@@ -717,6 +107,46 @@
         "You want to build an application through which students can find suitable study rooms, make reservations and manage their existing reservations."
       ],
       "goal": "You want to build an application to help students coordinate the use of these study rooms.",
+      "writingInstructions": "Write and refine a prompt that you could provide to an AI coding assistant to implement the application. Focus on the functionality, behavior and rules of the application rather than its visual appearance or technical implementation. Use the provided AI feedback to refine your prompt and make your own decisions about any unspecified application behavior. Finish when you are satisfied with your prompt or when the 10 minute time limit is reached.",
+      "instructions": "Write the implementation prompt in the editor.",
+      "starterPrompt": "",
+      "ambiguities": [],
+      "interface": [],
+      "recording": { "exists": false, "shows": [] }
+    },
+    {
+      "number": 6,
+      "id": "library-borrowing",
+      "name": "Library borrowing",
+      "group": "written",
+      "scored": false,
+      "startsFrom": "A campus library lends books to students.",
+      "feature": "Help students and library staff coordinate book borrowing.",
+      "scenario": [
+        "You and your classmates often use the campus library for course readings. The library has several copies of some books, but only one copy of others. Around assignment deadlines, several students may need the same book.",
+        "Sometimes a student comes in for a book and finds that every copy is already out. Other students may need a book for longer than they expected, while someone else is waiting to use it."
+      ],
+      "goal": "You want to build an application to help students and library staff manage book borrowing.",
+      "writingInstructions": "Write and refine a prompt that you could provide to an AI coding assistant to implement the application. Focus on the functionality, behavior and rules of the application rather than its visual appearance or technical implementation. Use the provided AI feedback to refine your prompt and make your own decisions about any unspecified application behavior. Finish when you are satisfied with your prompt or when the 10 minute time limit is reached.",
+      "instructions": "Write the implementation prompt in the editor.",
+      "starterPrompt": "",
+      "ambiguities": [],
+      "interface": [],
+      "recording": { "exists": false, "shows": [] }
+    },
+    {
+      "number": 7,
+      "id": "event-registration",
+      "name": "Event registration",
+      "group": "written",
+      "scored": false,
+      "startsFrom": "A student club is organizing events on campus.",
+      "feature": "Help students and organizers coordinate sign-ups for club events.",
+      "scenario": [
+        "You help run a student club that organizes events on campus. Some events can fit more people than others, and a popular event may draw more interest than the room can accommodate.",
+        "Students' plans sometimes change after they sign up. On the day of an event, organizers need to know who is coming, and students who still want to attend may be unsure whether there is room."
+      ],
+      "goal": "You want to build an application to help students and organizers coordinate event registration.",
       "writingInstructions": "Write and refine a prompt that you could provide to an AI coding assistant to implement the application. Focus on the functionality, behavior and rules of the application rather than its visual appearance or technical implementation. Use the provided AI feedback to refine your prompt and make your own decisions about any unspecified application behavior. Finish when you are satisfied with your prompt or when the 10 minute time limit is reached.",
       "instructions": "Write the implementation prompt in the editor.",
       "starterPrompt": "",

@@ -1,4 +1,4 @@
-import { auditSchema, auditInstructions, auditInput, openAIDeltas } from '../../../lib/core.js'
+import { auditSchema, auditInstructions, auditInput, normalizeFindings, openAIDeltas } from '../../../lib/core.js'
 import { parseBody, validatePrompt, modelRequest } from '../../../lib/api.js'
 
 export const runtime = 'nodejs'
@@ -59,29 +59,43 @@ export async function POST(request) {
   try {
     const body = await parseBody(request)
     const task = validatePrompt(body)
+    const structured = request.headers.get('accept')?.includes('application/x-ndjson')
     const encoder = new TextEncoder()
     const stream = new ReadableStream({
       async start(controller) {
         let shown = ''
+        let sent = 0
+        const write = value => controller.enqueue(encoder.encode(value))
+        const sendMessage = message => write(structured ? JSON.stringify({ message }) + '\n' : message)
         try {
           await modelRequest(async () => {
             let raw = ''
             for await (const delta of openAIDeltas({ instructions: auditInstructions, input: auditInput(body.prompt, task), schema: auditSchema, effort: 'none', signal: request.signal })) {
               raw += delta
-              const text = feedbackText(completeFindings(raw))
+              const findings = completeFindings(raw)
+              if (structured) {
+                for (; sent < findings.length; sent++) {
+                  const [item] = normalizeFindings(body.prompt, [findings[sent]])
+                  const { type, excerpt, topic, question } = item
+                  write(JSON.stringify({ finding: { id: sent + 1, type, excerpt, topic, question } }) + '\n')
+                }
+                continue
+              }
+              const text = feedbackText(findings)
               if (text.length > shown.length && text.startsWith(shown)) {
                 controller.enqueue(encoder.encode(text.slice(shown.length)))
                 shown = text
               }
             }
-            if (!shown) controller.enqueue(encoder.encode('No open decisions in this prompt.'))
+            if (!shown && !sent) sendMessage('No open decisions in this prompt.')
           })
         } catch (error) {
-          if (error.name !== 'AbortError') controller.enqueue(encoder.encode(`${shown ? '\n\n' : ''}${error.message || 'The audit failed. Please try again.'}`))
+          if (error.name !== 'AbortError') sendMessage(`${shown ? '\n\n' : ''}${error.message || 'The audit failed. Please try again.'}`)
         } finally { controller.close() }
       },
     })
-    return new Response(stream, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } })
+    const format = structured ? 'application/x-ndjson' : 'text/plain'
+    return new Response(stream, { headers: { 'Content-Type': format + '; charset=utf-8', 'Cache-Control': 'no-store' } })
   } catch (error) {
     return Response.json({ error: error.message || 'Request failed. Please try again.' }, { status: error.status || 502, headers: { 'Cache-Control': 'no-store' } })
   }

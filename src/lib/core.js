@@ -2,10 +2,9 @@ import { readFileSync } from 'node:fs'
 
 export function loadStudy() {
   const data = JSON.parse(readFileSync(`${process.cwd()}/tasks.json`, 'utf8'))
-  const configuredTasks = data.tasks.map(task => Array.isArray(task.scenario)
+  const tasks = data.tasks.map(task => Array.isArray(task.scenario)
     ? { ...task, scenario: task.scenario.join('\n\n') }
     : task)
-  const tasks = [...configuredTasks, { ...data.study.practice, number: 0, id: 'practice', feature: 'Add a profile bio.', startsFrom: 'An account already exists.', interface: [], recording: { exists: false, shows: ['A user edits and saves their profile bio.'] } }]
   return { data, tasks }
 }
 const study = loadStudy()
@@ -15,7 +14,7 @@ export function publicTask(task) {
   const { number, id, name, feature, startsFrom, starterPrompt, recording, instructions, group, scenario, goal, writingInstructions } = task
   return {
     number, id, name, feature, startsFrom, starterPrompt, instructions,
-    group: group || (number >= 1 && number <= 3 ? 'recorded' : number ? 'written' : 'practice'),
+    group,
     scenario: scenario || '', goal: goal || '', writingInstructions: writingInstructions || '',
     recording: { exists: Boolean(recording?.exists), mediaUrl: recording?.mediaUrl, shows: recording?.shows || [] },
   }

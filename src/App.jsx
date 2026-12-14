@@ -33,7 +33,7 @@ export default function App({ initialCondition = 'promptlint' }) {
     const task = Number(q.get('task'))
     if (config.tasks.some(item => item.number === task)) setTaskNumber(task)
     const nextCondition = q.get('condition')
-    if (nextCondition === 'promptlint' || nextCondition === 'baseline' || nextCondition === 'manual') setCondition(nextCondition)
+    if (nextCondition === 'promptlint' || nextCondition === 'baseline') setCondition(nextCondition)
     setQueryReady(true)
   }, [config])
   const task = config?.tasks.find(item => item.number === taskNumber)
@@ -50,8 +50,8 @@ export default function App({ initialCondition = 'promptlint' }) {
     {error && <div className="banner error" role="alert">{error} <button onClick={loadConfig}>Retry</button></div>}
     {!config ? <p className="loading" role="status">Loading PromptLint…</p> : <>
       <section className="toolbar" aria-label="Workspace settings">
-        <label>Task<select value={taskNumber} disabled={busy} onChange={e => setTaskNumber(Number(e.target.value))}>{config.tasks.map(t => <option key={t.number} value={t.number}>{t.group === 'recorded' ? 'Recorded · ' : t.group === 'written' ? 'New · ' : 'Practice · '}{t.name}</option>)}</select></label>
-        <label>Feedback<select value={condition} disabled={busy} onChange={e => setCondition(e.target.value)}><option value="promptlint">PromptLint · inline</option><option value="manual">PromptLint · button</option><option value="baseline">Baseline · chat</option></select></label>
+        <label>Task<select value={taskNumber} disabled={busy} onChange={e => setTaskNumber(Number(e.target.value))}>{config.tasks.map(t => <option key={t.number} value={t.number}>{t.name}</option>)}</select></label>
+        <label>Feedback<select value={condition} disabled={busy} onChange={e => setCondition(e.target.value)}><option value="promptlint">Inline PromptLint</option><option value="baseline">Prompt Chat</option></select></label>
         <span className="local-label">Drafts saved on this browser</span>
       </section>
       {!config.configured && <p className="banner">Add <code>OPENAI_API_KEY</code> to <code>.env</code>, restart Next.js, and refresh.</p>}
