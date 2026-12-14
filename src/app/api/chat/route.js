@@ -70,7 +70,10 @@ export async function POST(request) {
         try {
           await modelRequest(async () => {
             let raw = ''
-            for await (const delta of openAIDeltas({ instructions: auditInstructions, input: auditInput(body.prompt, task), schema: auditSchema, effort: 'none', signal: request.signal })) {
+            for await (const delta of openAIDeltas({
+              instructions: auditInstructions, input: auditInput(body.prompt, task), schema: auditSchema,
+              model: 'gpt-6.1-terra', effort: 'medium', signal: request.signal,
+            })) {
               raw += delta
               const findings = completeFindings(raw)
               if (structured) {

@@ -161,9 +161,14 @@ test('chat streams categories and quotes for every finding and preserves the pla
     { type: 'incompleteness', topic: 'Booking conflicts', question: 'What happens if two bookings overlap?' },
   ].map(item => ({ ...item, excerpt: 'manage bookings', occurrence: 1, assumption: '' }))
   const payload = JSON.stringify({ findings })
-  t.mock.method(globalThis, 'fetch', async () => new Response(
-    [payload.slice(0, 32), payload.slice(32)].map(delta => 'data: ' + JSON.stringify({ type: 'response.output_text.delta', delta }) + '\n\n').join(''),
-  ))
+  t.mock.method(globalThis, 'fetch', async (_url, options) => {
+    const request = JSON.parse(options.body)
+    assert.equal(request.model, 'gpt-6.1-terra')
+    assert.equal(request.reasoning.effort, 'high')
+    return new Response(
+      [payload.slice(0, 32), payload.slice(32)].map(delta => 'data: ' + JSON.stringify({ type: 'response.output_text.delta', delta }) + '\n\n').join(''),
+    )
+  })
   const chatRequest = accept => new Request('http://localhost:3000/api/chat', {
     method: 'POST', headers: { 'Content-Type': 'application/json', Accept: accept },
     body: JSON.stringify({ prompt: 'Students can manage bookings', taskNumber: 5, mode: 'live' }),
