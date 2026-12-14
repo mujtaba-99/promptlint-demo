@@ -149,7 +149,7 @@ test('inline anchoring preserves all three model categories without inventing fi
   assert.deepEqual(anchorHighlights(prompt, words, []), [])
 })
 
-test('chat streams categories and quotes for every finding and preserves the plain text format for older clients', async t => {
+test('chat streams categories, quotes, and explanations for every finding in both formats', async t => {
   const previous = process.env.OPENAI_API_KEY
   process.env.OPENAI_API_KEY = 'test-placeholder'
   t.after(() => {
@@ -157,14 +157,15 @@ test('chat streams categories and quotes for every finding and preserves the pla
     else process.env.OPENAI_API_KEY = previous
   })
   const findings = [
-    { type: 'ambiguity', topic: 'Booking changes', question: 'Which changes are allowed?' },
-    { type: 'incompleteness', topic: 'Booking conflicts', question: 'What happens if two bookings overlap?' },
+    { type: 'ambiguity', topic: 'Booking changes', explanation: 'Students may be able to view bookings or also change them.', question: 'Which changes are allowed?' },
+    { type: 'incompleteness', topic: 'Booking conflicts', explanation: 'Two groups could arrive expecting to use the same room.', question: 'What happens if two bookings overlap?' },
   ].map(item => ({ ...item, excerpt: 'manage bookings', occurrence: 1, assumption: '' }))
   const payload = JSON.stringify({ findings })
   t.mock.method(globalThis, 'fetch', async (_url, options) => {
     const request = JSON.parse(options.body)
     assert.equal(request.model, 'gpt-6.1-terra')
     assert.equal(request.reasoning.effort, 'high')
+    assert.ok(request.text.format.schema.properties.findings.items.required.includes('explanation'))
     return new Response(
       [payload.slice(0, 32), payload.slice(32)].map(delta => 'data: ' + JSON.stringify({ type: 'response.output_text.delta', delta }) + '\n\n').join(''),
     )
@@ -180,7 +181,10 @@ test('chat streams categories and quotes for every finding and preserves the pla
     ['ambiguity', 'manage bookings'],
     ['incompleteness', 'manage bookings'],
   ])
+  assert.deepEqual(rows.map(({ explanation }) => explanation), findings.map(item => item.explanation))
   const legacy = await chat(chatRequest('text/plain'))
   assert.match(legacy.headers.get('content-type'), /text\/plain/)
-  assert.match(await legacy.text(), /\[\[manage bookings\]\]/)
+  const legacyText = await legacy.text()
+  assert.match(legacyText, /\[\[manage bookings\]\]/)
+  assert.ok(legacyText.includes(`${findings[0].explanation}\n${findings[0].question}`))
 })

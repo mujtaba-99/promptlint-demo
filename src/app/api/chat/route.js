@@ -4,6 +4,33 @@ import { parseBody, validatePrompt, modelRequest } from '../../../lib/api.js'
 export const runtime = 'nodejs'
 export const maxDuration = 150
 
+const auditFindings = auditSchema.properties.findings
+const chatSchema = {
+  ...auditSchema,
+  properties: {
+    findings: {
+      ...auditFindings,
+      items: {
+        ...auditFindings.items,
+        required: [...auditFindings.items.required, 'explanation'],
+        properties: {
+          ...auditFindings.items.properties,
+          explanation: { type: 'string' },
+        },
+      },
+    },
+  },
+}
+
+const chatInstructions = auditInstructions + `
+For each finding, write an explanation of one or two sentences before asking the
+question. Explain what is unclear, missing, or conflicting and give a concrete
+example of how that could affect someone using the app. For ambiguity, name the
+plausible interpretations when they would lead to different behavior. For
+inconsistency, identify the rules that conflict. Keep the question focused on the
+decision the user needs to make. Avoid repeating the question or deciding for them.
+`
+
 function completeFindings(text) {
   const key = text.indexOf('"findings"')
   const start = key < 0 ? -1 : text.indexOf('[', key)
@@ -51,7 +78,7 @@ function feedbackText(findings) {
     if (!question) return ''
     const quote = excerpt && excerpt !== shownExcerpt ? `[[${excerpt}]]` : ''
     if (excerpt) shownExcerpt = excerpt
-    return [quote, topic ? `{{${topic.replaceAll('{{', '').replaceAll('}}', '')}}}` : '', question].filter(Boolean).join('\n')
+    return [quote, topic ? `{{${topic.replaceAll('{{', '').replaceAll('}}', '')}}}` : '', item.explanation, question].filter(Boolean).join('\n')
   }).filter(Boolean).join('\n\n')
 }
 
@@ -71,16 +98,16 @@ export async function POST(request) {
           await modelRequest(async () => {
             let raw = ''
             for await (const delta of openAIDeltas({
-              instructions: auditInstructions, input: auditInput(body.prompt, task), schema: auditSchema,
-              model: 'gpt-6.1-terra', effort: 'medium', signal: request.signal,
+              instructions: chatInstructions, input: auditInput(body.prompt, task), schema: chatSchema,
+              model: 'gpt-6.1-terra', effort: 'high', signal: request.signal,
             })) {
               raw += delta
               const findings = completeFindings(raw)
               if (structured) {
                 for (; sent < findings.length; sent++) {
                   const [item] = normalizeFindings(body.prompt, [findings[sent]])
-                  const { type, excerpt, topic, question } = item
-                  write(JSON.stringify({ finding: { id: sent + 1, type, excerpt, topic, question } }) + '\n')
+                  const { type, excerpt, topic, explanation, question } = item
+                  write(JSON.stringify({ finding: { id: sent + 1, type, excerpt, topic, explanation, question } }) + '\n')
                 }
                 continue
               }
