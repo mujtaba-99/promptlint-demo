@@ -3,14 +3,20 @@ import { useEffect, useRef, useState } from 'react'
 import { post, rebaseFindings, segmentsFor } from './client-utils.js'
 import ConfirmSubmit from './ConfirmSubmit.jsx'
 import FeedbackGroups from './FeedbackGroups.jsx'
+import StudyFinish from './study/StudyFinish.jsx'
 
 const pauseMs = 200
 function underlined(prompt, findings) {
   return findings.filter(item => Number.isInteger(item.start) && item.end > item.start && item.start >= 0 && item.end <= prompt.length)
 }
 
-export default function Workspace({ storageKey, task, condition, mode, onBusy }) {
-  const [draft, setDraft] = useState({ prompt: task.starterPrompt, events: [], audits: [], firstEditAt: null, submittedAt: null, id: null, ratings: {}, saved: null })
+export default function Workspace({ storageKey, task, condition, mode, onBusy, study }) {
+  const [draft, setDraft] = useState(() => ({
+    prompt: task.starterPrompt, events: [], firstEditAt: null, submittedAt: null, id: null, ratings: {}, saved: null,
+    audits: (study?.attempt.audits || []).filter(row => row.kind === 'highlights').map(row => ({
+      ...row.response, requestId: row.id, prompt: study.attempt.prompt, version: row.revision, revision: 9,
+    })),
+  }))
   const [ready, setReady] = useState(false)
   const [checking, setChecking] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -24,7 +30,17 @@ export default function Workspace({ storageKey, task, condition, mode, onBusy })
   const promptRef = useRef(null)
   const hideTimer = useRef(0)
   const hoverSeen = useRef(null)
+  const studyRef = useRef(study)
+  const auditFailure = useRef(null)
+  studyRef.current = study
   useEffect(() => {
+    if (studyRef.current) {
+      setReady(true)
+      return () => {
+        controller.current?.abort()
+        window.clearTimeout(hideTimer.current)
+      }
+    }
     try {
       const saved = JSON.parse(localStorage.getItem(storageKey) || 'null')
       if (saved && typeof saved.prompt === 'string' && Array.isArray(saved.events) && Array.isArray(saved.audits) && saved.ratings) setDraft(saved)
@@ -36,52 +52,66 @@ export default function Workspace({ storageKey, task, condition, mode, onBusy })
     }
   }, [storageKey])
   useEffect(() => {
-    if (!ready) return
+    if (!ready || studyRef.current) return
     try { localStorage.setItem(storageKey, JSON.stringify(draft)); setStorageError('') }
     catch { setStorageError('Browser storage is unavailable or full. Export your session before leaving.') }
   }, [draft, ready, storageKey])
-  useEffect(() => { onBusy(false); return () => onBusy(false) }, [onBusy])
+  useEffect(() => { onBusy?.(false); return () => onBusy?.(false) }, [onBusy])
   const staged = condition === 'promptlint' && mode === 'live'
   const auditRevision = staged ? 9 : 4
-  const currentAudit = [...draft.audits].reverse().find(item => item.prompt === draft.prompt && item.revision === auditRevision) || null
-  const baseAudit = currentAudit || [...draft.audits].reverse().find(item => typeof item.prompt === 'string' && (!staged || item.revision === auditRevision))
-  const liveFindings = currentAudit ? currentAudit.findings : baseAudit ? rebaseFindings(baseAudit.prompt, draft.prompt, baseAudit.findings) : []
-  const shownPrompt = draft.prompt
+  const shownPrompt = study ? study.draft.value : draft.prompt
+  const promptVersion = study?.draft.revision
+  const frozen = Boolean(study?.frozen)
+  const currentAudit = [...draft.audits].reverse().find(item => item.prompt === shownPrompt && item.revision === auditRevision
+    && (!study || item.version === promptVersion)) || null
+  const baseAudit = !study && (currentAudit || [...draft.audits].reverse().find(item => typeof item.prompt === 'string' && (!staged || item.revision === auditRevision)))
+  const liveFindings = currentAudit ? currentAudit.findings : baseAudit ? rebaseFindings(baseAudit.prompt, shownPrompt, baseAudit.findings) : []
   const findings = underlined(shownPrompt, liveFindings)
   function clearHover() {
     hoverSeen.current = null
     setHover(null)
   }
-  function auditNow(prompt, source) {
+  function auditNow(prompt, source, retryOf) {
     controller.current?.abort()
     const ctrl = new AbortController()
     controller.current = ctrl
     setChecking(true)
     setError('')
     const at = new Date().toISOString()
+    const session = studyRef.current
+    const entry = session?.draft.latest.current
     setDraft(d => ({ ...d, events: [...d.events, { type: 'auditPress', at, source }].slice(-2000) }))
     const request = { prompt, taskNumber: task.number, mode, ...(staged ? { stage: 'highlights' } : {}) }
-    post('/api/audit', request, ctrl.signal)
+    const feedback = session
+      ? session.draft.persist(entry).then(async () => {
+        ctrl.signal.throwIfAborted()
+        const response = await session.feedback({ kind: 'highlights', revision: entry.revision, retryOf }, ctrl.signal)
+        return response.json()
+      })
+      : post('/api/audit', request, ctrl.signal)
+    feedback
       .then(result => {
         if (ctrl.signal.aborted) return
+        auditFailure.current = null
         if (staged) clearHover()
         setDraft(d => ({
           ...d,
-          audits: [...d.audits, { ...result, prompt, revision: auditRevision, at: new Date().toISOString() }],
+          audits: [...d.audits, { ...result, prompt, version: entry?.revision, revision: auditRevision, at: new Date().toISOString() }],
           events: [...d.events, { type: 'auditComplete', at: new Date().toISOString(), count: result.findings.length }].slice(-2000),
         }))
       })
       .catch(e => {
-        if (e.name === 'AbortError') return
+        if (ctrl.signal.aborted || e.name === 'AbortError') return
+        auditFailure.current = session ? { requestId: e.requestId, version: entry.revision } : null
         setError(e.message)
         setDraft(d => ({ ...d, events: [...d.events, { type: 'auditError', at: new Date().toISOString(), message: e.message }].slice(-2000) }))
       })
       .finally(() => { if (controller.current === ctrl) { controller.current = null; setChecking(false) } })
   }
   useEffect(() => {
-    if (!ready) return undefined
-    const prompt = draft.prompt
-    if (!prompt.trim() || draft.audits.some(item => item.prompt === prompt && item.revision === auditRevision)) return undefined
+    if (!ready || frozen || (studyRef.current && !studyRef.current.draft.ready)) return undefined
+    const prompt = shownPrompt
+    if (!prompt.trim() || currentAudit) return undefined
     let cancelled = false
     const timer = setTimeout(() => { if (!cancelled) auditNow(prompt, 'debounce') }, pauseMs)
     return () => {
@@ -91,16 +121,27 @@ export default function Workspace({ storageKey, task, condition, mode, onBusy })
       controller.current = null
       setChecking(false)
     }
-  }, [ready, draft.prompt, draft.audits, mode, task.number, auditRevision])
+  }, [ready, shownPrompt, promptVersion, currentAudit, mode, task.number, auditRevision, frozen, study?.draft.ready])
   useEffect(() => {
-    if (!ready || !staged || !currentAudit?.findings.length) return
+    if (studyRef.current && currentAudit?.requestId) studyRef.current.log('audit_rendered', { requestId: currentAudit.requestId })
+  }, [currentAudit])
+  const detailFailure = useRef(null)
+  useEffect(() => {
+    if (!ready || !staged || frozen || !currentAudit?.findings.length) return
     const ctrl = new AbortController()
-    post('/api/audit', {
+    const session = studyRef.current
+    const saved = detailRetry === 0 && session?.attempt.audits?.find(row => row.kind === 'details' && row.revision === currentAudit.version)
+    const retryOf = detailFailure.current?.audit === currentAudit ? detailFailure.current.requestId : undefined
+    const feedback = saved ? Promise.resolve(saved.response) : session
+      ? session.feedback({ kind: 'details', revision: currentAudit.version, retryOf }, ctrl.signal).then(response => response.json())
+      : post('/api/audit', {
       stage: 'details', prompt: currentAudit.prompt, taskNumber: task.number, mode,
       findings: currentAudit.findings.map(({ id, type, start, end }) => ({ id, type, start, end })),
     }, ctrl.signal)
+    feedback
       .then(result => {
         if (ctrl.signal.aborted) return
+        detailFailure.current = null
         setDetailBatch({ audit: currentAudit, details: result.details })
         const completed = {
           type: 'highlightDetails', at: new Date().toISOString(), findings: result.details,
@@ -109,10 +150,13 @@ export default function Workspace({ storageKey, task, condition, mode, onBusy })
         setDraft(d => ({ ...d, events: [...d.events, completed].slice(-2000) }))
       })
       .catch(error => {
-        if (!ctrl.signal.aborted) setDetailBatch({ audit: currentAudit, error: error.message })
+        if (!ctrl.signal.aborted) {
+          detailFailure.current = { audit: currentAudit, requestId: error.requestId }
+          setDetailBatch({ audit: currentAudit, error: error.message })
+        }
       })
     return () => ctrl.abort()
-  }, [ready, staged, currentAudit, mode, task.number, detailRetry])
+  }, [ready, staged, currentAudit, mode, task.number, detailRetry, frozen])
   function event(type, extra = {}) { return { type, at: new Date().toISOString(), ...extra } }
   function log(type, extra) { setDraft(d => ({ ...d, events: [...d.events, event(type, extra)].slice(-2000) })) }
   const submitted = Boolean(draft.submittedPrompt) && draft.submittedPrompt === draft.prompt
@@ -130,7 +174,9 @@ export default function Workspace({ storageKey, task, condition, mode, onBusy })
     finally { setSubmitting(false); onBusy(false); setConfirming(false) }
   }
   function edit(value) {
-    setDraft(d => ({ ...d, prompt: value, firstEditAt: d.firstEditAt || new Date().toISOString() }))
+    if (study) study.draft.change(value)
+    else setDraft(d => ({ ...d, prompt: value, firstEditAt: d.firstEditAt || new Date().toISOString() }))
+    auditFailure.current = null
     clearHover()
     setError('')
   }
@@ -139,7 +185,7 @@ export default function Workspace({ storageKey, task, condition, mode, onBusy })
     hideTimer.current = window.setTimeout(() => { setHover(null); hoverSeen.current = null }, 250)
   }
   function trackHover(event) {
-    if (event.buttons) return
+    if (frozen || event.buttons) return
     const input = promptRef.current
     if (!input) return
     input.style.pointerEvents = 'none'
@@ -151,7 +197,11 @@ export default function Workspace({ storageKey, task, condition, mode, onBusy })
     const group = (mark.dataset.finding || '').split(',').map(id => findings.find(item => String(item.id) === id)).filter(Boolean)
     if (!group.length) return
     const key = group.map(item => item.id).join(',')
-    if (hoverSeen.current !== key) { hoverSeen.current = key; log('highlightHover', { findingId: key }) }
+    if (hoverSeen.current !== key) {
+      hoverSeen.current = key
+      if (study) study.log('feedback_opened', { findingIds: key, requestId: currentAudit?.requestId })
+      else log('highlightHover', { findingId: key })
+    }
     const rect = mark.getBoundingClientRect()
     const width = Math.min(320, window.innerWidth - 24)
     let left = rect.left
@@ -175,15 +225,23 @@ export default function Workspace({ storageKey, task, condition, mode, onBusy })
   return <section className="card editor-card">
     <div className="editor-heading"><h2>Write your prompt here</h2></div>
     {storageError && <p className="banner error" role="alert">{storageError}</p>}
-    <div className="prompt-shell" onMouseMove={trackHover} onMouseLeave={scheduleHide}>
+    <div className={`prompt-shell${study ? ' study-sensitive' : ''}`} onMouseMove={trackHover} onMouseLeave={scheduleHide}>
       <div className="prompt-backdrop" aria-hidden="true">{parts.map(part => { if (!part.text) return null; if (!part.findings.length) return <span key={part.start}>{part.text}</span>; const ids = part.findings.map(item => item.id); const active = hover?.findings?.some(item => ids.includes(item.id)); return <mark className={`lint-mark${active ? ' active' : ''}`} data-finding={ids.join(',')} key={part.start}>{part.text}</mark> })}{shownPrompt.endsWith('\n') ? '\n' : ''}{!shownPrompt && <span className="prompt-placeholder">Describe the feature and the decisions that matter…</span>}</div>
-      <textarea ref={promptRef} className="prompt-input" aria-label="Implementation prompt" value={shownPrompt} maxLength={20000} onChange={e => edit(e.target.value)} spellCheck="false" placeholder="Describe the feature and the decisions that matter…" />
+      <textarea ref={promptRef} className="prompt-input" aria-label="Implementation prompt" value={shownPrompt} maxLength={20000}
+        readOnly={frozen} onBlur={() => { if (study && !frozen) study.draft.persist().catch(() => {}) }}
+        onChange={e => edit(e.target.value)} spellCheck="false" placeholder="Describe the feature and the decisions that matter…" />
       {checking && <span className="spinner prompt-spinner" role="status" aria-label="Checking your prompt" />}
     </div>
-    <div className="actions"><button type="button" disabled={!draft.prompt.trim() || submitting || submitted} onClick={() => setConfirming(true)}>{submitting ? 'Submitting…' : submitted ? 'Submitted' : 'Submit prompt'}</button></div>
-    <ConfirmSubmit open={confirming} busy={submitting} onCancel={() => { if (!submitting) setConfirming(false) }} onConfirm={submit} />
-    {error && <p className="banner error" role="alert">{error}</p>}
-    {hover && <div className={`lint-card${hover.above ? ' above' : ''}`} role="tooltip" style={{ left: hover.left, top: hover.top, '--arrow': `${hover.arrow}px` }} onMouseEnter={() => window.clearTimeout(hideTimer.current)} onMouseLeave={() => { setHover(null); hoverSeen.current = null }}>
+    {study ? <StudyFinish eligible={shownPrompt} frozen={frozen} onSubmit={study.onSubmit} log={study.log} /> : <>
+      <div className="actions"><button type="button" disabled={!draft.prompt.trim() || submitting || submitted} onClick={() => setConfirming(true)}>{submitting ? 'Submitting…' : submitted ? 'Submitted' : 'Submit prompt'}</button></div>
+      <ConfirmSubmit open={confirming} busy={submitting} onCancel={() => { if (!submitting) setConfirming(false) }} onConfirm={submit} />
+    </>}
+    {error && <p className="banner error" role="alert">{error} {study && !frozen && auditFailure.current?.version === promptVersion &&
+      <button type="button" onClick={() => {
+        study.log('feedback_retry_clicked', { requestId: auditFailure.current?.requestId })
+        auditNow(shownPrompt, 'retry', auditFailure.current?.requestId)
+      }}>Retry</button>}</p>}
+    {hover && !frozen && <div className={`lint-card${hover.above ? ' above' : ''}${study ? ' study-sensitive' : ''}`} role="tooltip" style={{ left: hover.left, top: hover.top, '--arrow': `${hover.arrow}px` }} onMouseEnter={() => window.clearTimeout(hideTimer.current)} onMouseLeave={() => { setHover(null); hoverSeen.current = null }}>
       {staged && <FeedbackGroups findings={tooltipFindings} />}
       {staged && !currentDetails && <p className="lint-feedback-status" role="status">Loading feedback…</p>}
       {currentDetails?.error && <div className="lint-feedback-status"><p>{currentDetails.error}</p><button type="button" onClick={() => {

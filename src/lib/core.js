@@ -153,7 +153,7 @@ export async function callOpenAI({ instructions, input, schema, effort, signal, 
   return { text, model: result.model || model, responseId: result.id, usage: result.usage }
 }
 
-export async function* openAIDeltas({ instructions, input, schema, effort, signal, model = process.env.OPENAI_MODEL || 'gpt-4.1-mini' }) {
+export async function* openAIDeltas({ instructions, input, schema, effort, signal, onResponseId, model = process.env.OPENAI_MODEL || 'gpt-4.1-mini' }) {
   if (!process.env.OPENAI_API_KEY) throw Object.assign(new Error('Set OPENAI_API_KEY in .env and restart the server.'), { status: 503 })
   const response = await fetch('https://api.openai.com/v1/responses', {
     method: 'POST', signal: signal ? AbortSignal.any([AbortSignal.timeout(120000), signal]) : AbortSignal.timeout(120000),
@@ -181,6 +181,7 @@ export async function* openAIDeltas({ instructions, input, schema, effort, signa
       if (!data || data === '[DONE]') continue
       let json
       try { json = JSON.parse(data) } catch { continue }
+      if (json.type === 'response.created' && json.response?.id) onResponseId?.(json.response.id)
       if (json.type === 'response.output_text.delta' && json.delta) yield json.delta
       if (json.type === 'response.completed') completed = true
       if (json.type === 'response.refusal.delta') throw new Error('The model declined this request. Revise the prompt and try again.')

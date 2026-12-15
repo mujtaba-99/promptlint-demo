@@ -1,6 +1,6 @@
-# PromptLint study application — implementation plan
+# PromptLint study application implementation plan
 
-Status: revised implementation plan, with all 18 researcher decisions recorded. Remaining protocol details are explicitly identified in section 12. Do not implement unresolved study-design choices silently. Preserve the existing inline and chat interfaces; inspect the repository before selecting frameworks, components, migration conventions or replacing any existing functionality.
+This plan records the confirmed researcher decisions and the remaining protocol details in section 12. Preserve the existing inline and chat interfaces, task briefs, model settings, and feedback prompts. Use plain, natural language without em dashes throughout the site.
 
 ## 1. Purpose and study protocol
 
@@ -8,7 +8,7 @@ Status: revised implementation plan, with all 18 researcher decisions recorded. 
 - RQ2: How do the two systems compare in terms of user effort and satisfaction?
 - Within-subjects study, four distinct tasks per participant, two tasks per condition, no repeated experimental task for a participant.
 - Condition A = existing real-time inline feedback; condition B = existing conversational chat feedback.
-- T1 study room booking; T2 library borrowing; T3 bill splitting; T4 event registration (proposed mapping from presentation order; confirm IDs against existing app).
+- T1 Study room booking (`study-room-booking`, task 5), T2 Library borrowing (`library-borrowing`, task 6), T3 Bill splitting (`bill-splitting`, task 4), and T4 Event registration (`event-registration`, task 7). Reuse the existing briefs from `tasks.json`.
 - All eight variants share task content, UI, questionnaire content, time rules and study procedures. Only task order and condition block order change. Do not rewrite task briefs or existing feedback prompts without approval.
 - Eight participants complete one balanced schedule cycle; additional participants can repeat the eight assignments. This is counterbalancing, not a statistical power justification.
 - Presentation source: HAI Project Presentation Mujtaba (4).pdf, slides 12–15. Latest user instructions supersede the presentation's N=6 with an eight-order schedule. Actual recruitment target still needs confirmation.
@@ -39,9 +39,9 @@ Server validates order 1–8. Each participant has an assigned order in Supabase
 
 ## 3. Participant flow and state machine
 
-1. Open assigned URL; enter participant ID and access code. No name/email required.
-2. Consent / study information before collecting research data or recording. Confirm exact approved consent flow (may be external and recorded as already obtained).
-3. No in-app demographic questionnaire; demographics are collected separately. Proceed directly to the first demo after approved consent handling.
+1. Open the assigned URL and enter the participant ID and access code. The same page has the expandable study information and required consent checkbox in section 3.2.
+2. Validate the access code and assigned order, then save the participant's consent before collecting task data or starting replay.
+3. Proceed directly to the first demo after consent is saved. Demographics are collected separately.
 4. First condition instructions followed by interactive practice, maximum five minutes; Next is enabled early.
 5. Experimental task position 1: ten-minute countdown; submit early or auto-submit at expiry.
 6. Experimental task position 2: same behavior, fresh editor/chat.
@@ -52,7 +52,7 @@ Server validates order 1–8. Each participant has an assigned order in Supabase
 11. Final comparative questionnaire.
 12. Completion page, confirmation that data was saved, stop recording, prevent accidental restart.
 
-Proposed state keys: `login`, `consent`, `demo_1`, `task_1`, `task_2`, `survey_1`, `demo_2`, `task_3`, `task_4`, `survey_2`, `post_study`, `complete`, plus `withdrawn` / `abandoned` statuses. Omit in-app demographics and per-task surveys entirely. Demo maximum is five minutes, with early completion allowed. On expiry end practice, save demo data separately and show Next; do not start the experimental task timer automatically. Survey durations are guidance only: no countdown, hard deadline, automatic submission or forced advancement. Save drafts and allow participants to submit when ready. The previous presentation specifies 3 minutes per post-condition and 4 minutes final, giving an estimated 60 minutes before external consent/demographics/transition overhead (not a hard overall session limit). With those extra stages, either reserve more time or adjust the advertised duration.
+Proposed state keys are `login`, `demo_1`, `task_1`, `task_2`, `survey_1`, `demo_2`, `task_3`, `task_4`, `survey_2`, `post_study`, and `complete`, plus `withdrawn` and `abandoned` statuses. Consent is part of the login page. Omit in-app demographics and per-task surveys entirely. Demo maximum is five minutes, with early completion allowed. On expiry, end practice, save demo data separately, and show Next. Start the experimental task timer once the task opens and is ready. Survey durations are guidance only. Save drafts and allow participants to submit when ready. The participant-facing estimate is approximately 60 minutes. Allow for additional time for consent, external demographics, and transitions when scheduling sessions.
 
 Server is authoritative for current step and legal transitions. No skipping stages, reopening submitted tasks, or choosing condition from query parameters. On refresh/login recovery, restore current step. Browser Back must not reopen an editable completed trial. Stage changes must be atomic, idempotent, and recoverable after network failures. No auto-advance until data commit confirmed; show saving/retry state. Separate demo attempts from experimental data.
 
@@ -65,8 +65,22 @@ Use the same unscored practice scenario in both conditions, independent of the f
 > You want to build a simple application to help people keep track of items they need to buy. Users should be able to add items to a shopping list, view their list, mark items as purchased, and remove items they no longer need. Initially, the shopping list is empty. Write a prompt for an AI coding assistant describing the functionality and behavior you want. Make your own decisions about unspecified details. Use the available feedback to refine your prompt.
 
 - Show the same brief, starting state, blank input and goal in both demos. Do not show a model answer or a list of expected ambiguities. Potential practice issues (researcher only) include duplicate items and whether purchased items remain visible.
-- Before practice, explain common task goals, submit behavior and the ten-minute experimental task limit. Inline instructions: type a prompt, inspect highlighted phrases and hover to read feedback, then revise. Chat instructions: send a prompt, read the response, revise and send again; the last sent user message is the final submitted prompt. Explain the existing controls without coaching one condition more than the other. Demonstrate the shared satisfaction button and confirmation dialog (section 4.2), and allow participants to practice using them.
+- Before practice, explain common task goals, submit behavior and the ten-minute experimental task limit. Inline participants type a prompt, hover over highlighted phrases to read feedback, and revise. Chat participants send a prompt, read the response, and send their complete revised prompt. The system reviews the message they just sent, and their last sent message is the final submitted prompt. Explain the existing controls without coaching one condition more than the other. Demonstrate the shared satisfaction button and confirmation dialog (section 4.2), and allow participants to practice using them.
 - Each demo has up to five minutes for instructions and interactive practice combined; Next is available early. On expiry stop practice and show Next. Start the second demo with a fresh blank input/history; do not carry over practice content or feedback. Store practice logs separately from scored trials. Repeating the same scenario may make the second practice easier; condition order is counterbalanced and practice is excluded from RQ1/RQ2 trial metrics.
+
+### 3.2. Study information and consent
+
+On the access-code page, show the full text in an accordion titled **Study Information and Consent**. Place the required, unchecked checkbox below it. Validate the access code and assigned order before saving the consent record with its version and server timestamp. Continue to the first demo only after consent is saved. Start replay after consent is recorded and the participant has left the access-code page.
+
+> This study explores how people use AI-based tools to write software requirements.
+>
+> You will use two AI systems, complete four prompt-writing tasks and answer short questionnaires. The session will take approximately 60 minutes.
+>
+> Your prompts, AI responses, interaction logs, questionnaire responses and recordings of your activity within the study website will be collected for research purposes. Your data will be associated with a participant ID rather than your name. Your prompts will be processed by external AI services.
+>
+> Please do not enter personal or sensitive information. Participation is voluntary, and you may stop at any time without penalty.
+
+**Checkbox label:** I have read the information above and voluntarily agree to participate, including the recording of my interactions within the study application.
 
 ## 4. Timer, autosave and recovery
 
@@ -102,9 +116,13 @@ Use the same unscored practice scenario in both conditions, independent of the f
 
 A / Inline: existing prompt editor, automatic audit on pause, exact-span highlighting, hover feedback. B / Chat: existing chat interaction with user-initiated messages and conversation history. Use identical task briefs, instructions, timers, submission rules, survey forms and logging coverage. Reuse existing components rather than rebuilding them unless needed for study integration.
 
-Freeze model provider, model ID, temperature/settings, system prompt, feedback format, audit debounce, history strategy and app version for each condition before data collection. Presentation explicitly describes a lightweight model vs heavier reasoning model and proactive vs reactive delivery; if retained, evaluate two complete systems rather than attributing effects solely to highlighting. Keep the existing model for each system; inspect and record their exact identifiers and settings before the pilot. Do not homogenize or substitute models. Disable uncontrolled engine selection, model fallback, feature flags and prompt editing in participant UI. Retain researcher-only test settings in a separate pilot environment.
+Freeze the model provider, settings, system prompts, feedback format, audit debounce, history strategy, and app version for each condition before data collection. Keep the current setup: inline uses `gpt-6-luna` with reasoning `none` for highlights and `medium` for details, with a 200 ms pause before requesting highlights. Chat uses `gpt-6.1-terra` with reasoning `high`. Evaluate the two complete systems. Disable uncontrolled engine selection, model fallback, feature flags and system prompt editing in the participant UI. Retain researcher-only test settings in a separate pilot environment.
 
-Inline audits must reference a specific immutable prompt version; do not render results for stale versions. Handle overlapping spans and group distinct questions under a shared span only when directly related. Missing functionality must not be forced onto unrelated text. Distinguish ongoing writing from final completeness review; decide whether final audit is part of either condition. Never invent responses on API failures. Chat requests must retain ordered messages and appropriate context; log actual request/response IDs and errors. For an LLM failure, show a retry option and log the failure. Do not retry automatically. Preserve the failed request and its association with the original prompt/message; a retry creates a new request ID, not a duplicate user message. Timer continues during failures and retries. Confirm existing streaming/cancellation behavior from the repository.
+Inline audits must reference a specific immutable prompt version. Render results for the current version and preserve the existing span and hover behavior. Submission requires no additional audit.
+
+Each chat model request includes only the user message sent on that turn and the task context. Earlier user messages and assistant replies stay visible in order and are saved for recovery and research. The server does not send the transcript to the model. Preserve the existing streaming behavior and log model request IDs, response IDs, and failures.
+
+For either condition, log the initial model failure and retry it automatically once using the same prompt version or chat message. If the automatic retry fails, show a Retry button. The participant initiates any further attempt. Log each attempt with a new request ID linked to the original prompt version or message. In chat, retry the same message without adding another user message. The timer continues through failures and retries.
 
 ## 6. Supabase data model (proposed logical schema)
 
@@ -115,7 +133,7 @@ Use UUID primary keys, foreign keys, UTC `timestamptz`, constraints, server-gene
 | `participants` | `id`, unique `participant_code`, `access_code_hash`, `assigned_order`, `status`, `created_at` |
 | `study_sessions` | `id`, `participant_id` FK, `protocol_version`, assignment snapshot JSON, `current_step`, `status`, `started_at`, `completed_at`, `last_seen_at` |
 | `participant_auth_sessions` | hashed opaque token, participant/session FK, expiry, revoked_at; do not expose to browser DB client |
-| `consent_records` | session FK, consent version, accepted/declined timestamp, replay consent if separate |
+| `consent_records` | session FK, consent form version, server acceptance timestamp for the combined study and recording agreement |
 | `task_attempts` | session FK, task ID/version, position, condition, practice flag, started/deadline/submitted times, status, final_prompt, final_inline_version_id or final_chat_message_id FK as applicable, no_prompt_submitted, submission_mode, completion_time_ms, timed_out, iteration counts, termination reason |
 | `inline_prompt_versions` | attempt FK, version number, exact text, saved_at, event id, draft/final marker |
 | `inline_audit_requests` | attempt FK, prompt version FK, request ID, requested/received times, model/config version, status, response JSON/text, latency, error, rendered flag, stale/cancelled flag |
@@ -148,7 +166,7 @@ Researcher manually creates participant codes (P01 etc.), securely random access
 
 User requested recording screens. Session replay captures supported in-app browser interactions/DOM, not the participant's entire desktop or other apps. Do not promise full video, audio or external screen capture.
 
-- Obtain appropriate informed consent before starting capture; confirm approved data collection, vendor/region, retention and deletion requirements, and whether participants may decline replay but still participate.
+- Use the combined study and recording checkbox on the access-code page in section 3.2. Recording covers activity within the study application. Confirm vendor region, retention, deletion, masking, and replay failure procedures before recruitment.
 - Start replay only after consent/authentication. Stop on withdrawal, completion and logout. Never capture login/access codes, consent identifiers, admin pages or unnecessary personal data. Keep input masking on by default; explicitly review custom editor masking and sensitive selectors. Unmask research prompt text only if explicitly approved and necessary; full prompt/chat content already exists in Supabase. Keep survey/demographic inputs masked unless approval requires otherwise. Disable unnecessary network body/header capture, console data and automatic capture of sensitive content. Test actual replay before recruitment.
 - Use pseudonymous participant UUID or separate research tracking ID as PostHog distinct ID; no name/email/access code. Associate study session ID, condition, task, position, practice flag and protocol version with events. Store replay IDs in Supabase and query/export via Supabase. On participant logout reset tracking identity to prevent mixing sessions on shared browsers.
 - Supabase is source of truth for scientific data; PostHog is supplementary observation. Replay may fail due to blockers/network; log capture status, do not silently lose core data. Decide if replay failure requires rescheduling or continuing.
@@ -163,7 +181,7 @@ Official implementation references (verify selected SDK versions):
 
 ## 9. Questionnaires
 
-Questionnaire schema should be versioned configuration with stable item IDs, item type, wording, scale anchors, required/optional rules, N/A handling, and response validation. Restore drafts on reload; no preset numeric values masquerading as answered responses. Same post-condition survey for both conditions; label it with current condition automatically. Do not show comparative survey until both conditions complete. Confirm exact final questionnaire wording before implementation; prior conversation proposal is transcribed below, not a finalized approved instrument.
+Use the questionnaire wording, scales, and applicable N/A options in this section. Store them in versioned configuration with stable item IDs, required/optional rules, and response validation. Restore drafts on reload and leave numeric items unanswered until the participant selects a value. Use the same post-condition survey in both conditions and label it with the current condition. Show the comparative survey after both conditions are complete.
 
 ### Post-condition (after each two-task block; target 3 minutes)
 
@@ -187,7 +205,7 @@ Satisfaction items are adapted from Lewis (1995), DOI 10.1080/10447319509526110;
 
 ### Post-study comparative (once; target 4 minutes)
 
-Use consistent seven-point comparison: 1 strongly favor Inline, 4 both equally, 7 strongly favor Chat. Allow unable to judge where applicable. Confirm whether labels use actual system names or neutral names. Questions:
+Use a consistent seven-point comparison with 1 for strongly favor Inline, 4 for both equally, and 7 for strongly favor Chat. Allow unable to judge where applicable.
 - C1 Which system helped you write more complete requirements?
 - C2 Which system helped you write clearer and less ambiguous requirements?
 - C3 Which system helped you identify conflicting requirements more effectively?
@@ -224,12 +242,13 @@ Required acceptance tests:
 - Offline/reconnect, stale audit, duplicate submit, API timeout, multi-tab conflict, browser Back and deadline during model request handled correctly; final prompt matches the latest eligible inline draft or last persisted chat user message, including empty submissions and failed requests.
 - In both conditions and demos, the same low-emphasis completion control opens a confirmation dialog; cancelling preserves the prompt and running timer, confirming saves the correct final prompt once, and timeout while the dialog is open auto-submits without confirmation. Demo confirmation ends practice only and shows Next. Verify keyboard/focus behavior and chat unsent-draft exclusion.
 - Each record links to correct session/attempt; demo data excluded from analysis; counters match raw logs; questionnaire responses not duplicated and N/A preserved.
-- Replay never captures access codes or before consent; identity resets; replay missing does not erase Supabase data; approved deletion tested.
+- Login requires the combined consent checkbox. A valid access code and matching order produce one versioned consent record before the first demo. Replay starts after recorded consent and excludes the access-code page. Verify identity reset, intact Supabase records when replay fails, and the approved deletion procedure.
+- Chat feedback requests include the current user message and task context while saved chat history contains every turn. Simulate two consecutive model failures and verify one automatic retry followed by participant-initiated retry, with unique request IDs and no duplicate chat message.
 - Blinded export contains no condition labels/interaction metadata; raw exports reconstruct full chronology; production test data isolated.
 
 ## 12. Confirmed decisions and remaining details
 
-### Researcher decisions (all 18 confirmed)
+### Confirmed researcher decisions
 
 | ID | Decision | Confirmed implementation |
 |---|---|---|
@@ -244,32 +263,30 @@ Required acceptance tests:
 | 9 | Models | Preserve the existing model for each condition |
 | 10 | Demographics | Collected separately, no in-app form |
 | 11 | Per-task questionnaire | None; post-condition and post-study only |
-| 12 | LLM failure | Show retry and log failure; no automatic retry |
+| 12 | LLM failure | Log each failure, retry once automatically, then let the participant initiate any further retry |
 | 13 | Demo scenario | Same simple shopping-list task for both conditions; fresh unscored practice |
 | 14 | Task start | Automatically start when task is opened and ready |
-| 15 | Questionnaires | No hard deadline or countdown |
+| 15 | Questionnaires | Use the Section 9 wording, scales, and applicable N/A options. No hard deadline or countdown |
 | 16 | Incorrect order URL | Reject and ask participant to use assigned URL |
 | 17 | Inline autosave | Debounced Supabase saves with immediate local draft backup |
-
 | 18 | Manual task completion | Subtle shared satisfaction button, confirmation dialog, and identical practice in both demos |
+| 19 | Chat model context | Send only the message from the current turn and task context. Store the full conversation for the UI and research |
+| 20 | Consent | Use the Section 3.2 wording in an expandable section on the access-code page. Require one checkbox for study participation and recording |
+| 21 | Site wording | Use plain, natural language without em dashes |
 
 ### Remaining decisions / repository discovery
 
 | ID | Detail | Proposed handling or decision needed |
 |---|---|---|
-| R1 | Existing repository and configuration | Inspect existing routes, models, task definitions, questionnaire files and authentication conventions; preserve working systems. No repository available in this chat. |
-| R2 | Exact task briefs and IDs | Confirm T1–T4 mapping against existing task data. Do not rewrite briefs. |
 | R3 | Demo materials | Shared shopping-list practice task is specified in section 3.1; inspect existing UI and pilot the instruction coverage and practice duration. |
-| R4 | Consent/replay | Confirm approved consent, recording scope, masking, retention, vendor/region, withdrawal and replay-failure policy before recruitment. |
-| R5 | Questionnaire configuration | Use existing approved items if present; otherwise use section 9 as proposed wording pending confirmation. Survey durations are confirmed as targets only; confirm required/N/A settings. |
+| R4 | Replay operations | Confirm masking, retention, vendor region, withdrawal and replay failure procedures before recruitment. |
 | R6 | Task start and technical incidents | Task opens ready and countdown starts automatically; reading time after readiness counts. Decide how to handle severe outages or researcher-authorized restarts. |
 | R7 | Assignment mismatch and recruitment | Reject mismatched URL with instructions to use assigned URL; confirm sample size and dropout/replacement procedure. |
 | R8 | Iteration metric | Record raw condition-specific counts now; predefine any shared derived metric before analysis. |
-| R9 | Feedback/model implementation | Preserve exact existing behavior and model settings, inspect stale response handling, grouping, audit debounce, final completeness scope and streaming. Freeze before study. |
 | R10 | Data granularity and deployment | Debounced inline autosave with local backup confirmed; tune the proposed 500 ms save interval, event granularity, hosting/region, browser support, API budgets, backup/retention and production isolation. |
 
 ### Handoff instructions for coding agent
 
-Implement the confirmed decisions without reopening them or inventing alternative workflows. Inspect the repository first and report missing task, model, and questionnaire definitions. Use shared components and one study controller for all eight routes. Do not create Google login, participant signup, an admin dashboard, in-app demographics, per-task questionnaires, or a separate chat final-prompt editor. Implement server-authoritative timing, durable saves, condition-specific logs, explicit manual retries, and secure Supabase access. Keep remaining decisions configurable or request researcher approval where they affect the protocol. Run the acceptance tests in section 11 plus tests for last-message selection, unsent chat drafts, no user message, expired/failed/streaming requests, and early demo exit. Verify the full flow in all eight assignments before recruitment.
+Use shared components and one study controller for all eight routes. Reuse the existing study tasks and feedback interfaces. Implement participant access by study code, server-authoritative timing, durable saves, condition-specific logs, the retry sequence in section 5, and secure Supabase access. Use the Supabase console and restricted scripts for researcher operations. Follow the confirmed protocol and ask the researcher about remaining decisions that affect it. Run the acceptance tests in section 11 plus tests for last-message selection, unsent chat drafts, no user message, expired or failed requests, chat streaming, and early demo exit. Verify the full flow in all eight assignments before recruitment.
 
-This plan is revised to reflect the researcher's 18 decisions. No application code, database migrations or repository edits have been performed here. The remaining protocol items need confirmation before production data collection.
+The remaining protocol items need confirmation before production data collection.

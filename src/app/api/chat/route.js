@@ -1,5 +1,6 @@
 import { auditSchema, auditInstructions, auditInput, normalizeFindings, openAIDeltas } from '../../../lib/core.js'
 import { parseBody, validatePrompt, modelRequest } from '../../../lib/api.js'
+import { studyProviderContext } from '../../../lib/study/provider-context.js'
 
 export const runtime = 'nodejs'
 export const maxDuration = 150
@@ -80,7 +81,8 @@ function feedbackText(findings) {
 export async function POST(request) {
   try {
     const body = await parseBody(request)
-    const task = validatePrompt(body)
+    const study = studyProviderContext(request)
+    const task = validatePrompt(body, study?.task)
     const structured = request.headers.get('accept')?.includes('application/x-ndjson')
     const encoder = new TextEncoder()
     const stream = new ReadableStream({
@@ -94,8 +96,9 @@ export async function POST(request) {
             let raw = ''
             for await (const delta of openAIDeltas({
               instructions: chatInstructions, input: auditInput(body.prompt, task), schema: chatSchema,
-              model: 'gpt-6.1-terra', effort: 'high', signal: request.signal,
+              model: 'gpt-6.1-terra', effort: 'high', signal: request.signal, onResponseId: study?.onResponseId,
             })) {
+              if (!raw) study?.onFirstDelta?.()
               raw += delta
               const findings = completeFindings(raw)
               if (structured) {
@@ -120,7 +123,11 @@ export async function POST(request) {
             if (result.findings.length === 0) sendMessage('No open decisions in this prompt.')
           })
         } catch (error) {
-          if (error.name !== 'AbortError') sendMessage(`${shown ? '\n\n' : ''}${error.message || 'The audit failed. Please try again.'}`)
+          if (error.name !== 'AbortError') {
+            const message = `${shown ? '\n\n' : ''}${error.message || 'The audit failed. Please try again.'}`
+            if (structured && study) write(JSON.stringify({ error: message }) + '\n')
+            else sendMessage(message)
+          }
         } finally { controller.close() }
       },
     })

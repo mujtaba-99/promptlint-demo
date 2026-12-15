@@ -1,12 +1,13 @@
 import { auditSchema, auditInstructions, auditInput, callOpenAI, normalizeFindings, scriptedAudit } from '../../../lib/core.js'
 import { route, validatePrompt, fail, modelRequest } from '../../../lib/api.js'
 import { anchorHighlights, detailRules, detailSchema, detailTargets, highlightRules, highlightSchema, indexedWords, inlineModel } from '../../../lib/inline-audit.js'
+import { studyProviderContext } from '../../../lib/study/provider-context.js'
 
 export const runtime = 'nodejs'
 export const maxDuration = 150
 
-async function structuredAudit(options, listKey) {
-  for (let attempt = 0; attempt < 2; attempt++) {
+async function structuredAudit(options, listKey, attempts) {
+  for (let attempt = 0; attempt < attempts; attempt++) {
     const { text, ...metadata } = await callOpenAI(options)
     let parsed
     try { parsed = JSON.parse(text) } catch { continue }
@@ -16,7 +17,9 @@ async function structuredAudit(options, listKey) {
 }
 
 export const POST = route(async (b, request) => {
-  const task = validatePrompt(b)
+  const study = studyProviderContext(request)
+  const task = validatePrompt(b, study?.task)
+  const attempts = study ? 1 : 2
   if (!['live', 'scripted'].includes(b.mode)) fail('Choose live or scripted audit.')
   if (b.stage !== undefined && (b.mode !== 'live' || !['highlights', 'details'].includes(b.stage))) fail('Invalid inline audit stage.')
   if (b.mode === 'scripted') return { findings: scriptedAudit(b.prompt, task), mode: 'scripted', model: null }
@@ -27,7 +30,7 @@ export const POST = route(async (b, request) => {
       const { items, metadata } = await structuredAudit({
         instructions: highlightRules, input, schema: highlightSchema, model: inlineModel,
         effort: 'none', maxOutputTokens: 512, signal: request.signal,
-      }, 'findings')
+      }, 'findings', attempts)
       return { findings: anchorHighlights(b.prompt, words, items), mode: 'live', ...metadata }
     })
   }
@@ -38,7 +41,7 @@ export const POST = route(async (b, request) => {
       const { items, metadata } = await structuredAudit({
         instructions: detailRules, input: { ...auditInput(b.prompt, task), targets },
         schema: detailSchema, model: inlineModel, effort: 'medium', signal: request.signal,
-      }, 'details')
+      }, 'details', attempts)
       const ordered = targets.map(target => items.find(detail => detail?.id === target.id && detail.question?.trim()))
       if (ordered.some(item => !item)) fail('Some explanations could not be loaded. Try again.', 502)
       return { details: ordered, ...metadata }
@@ -47,7 +50,7 @@ export const POST = route(async (b, request) => {
   return modelRequest(async () => {
     const { items, metadata } = await structuredAudit({
       instructions: auditInstructions, input: auditInput(b.prompt, task), schema: auditSchema, effort: 'none', signal: request.signal,
-    }, 'findings')
+    }, 'findings', attempts)
     return { findings: normalizeFindings(b.prompt, items.slice(0, 6)), mode: 'live', ...metadata }
   })
 })
