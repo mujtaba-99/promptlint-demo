@@ -73,6 +73,7 @@ test('OpenAI adapter sends strict structured output and handles incomplete and q
 })
 
 test('live inline audits use Luna for indexed highlights, then for the requested details', async t => {
+  let malformed = false
   t.mock.method(globalThis, 'fetch', async (_url, options) => {
     const payload = JSON.parse(options.body)
     calls.push(payload)
@@ -86,7 +87,9 @@ test('live inline audits use Luna for indexed highlights, then for the requested
         { id: 2, topic: 'Repeat bookings', question: 'Can students book the same room again?' },
         { id: 1, topic: 'Booking eligibility', question: 'Who may book a room?' },
       ] }
-    return Response.json({ status: 'completed', output: [{ content: [{ type: 'output_text', text: JSON.stringify(data) }] }] })
+    const text = malformed ? '{invalid' : JSON.stringify(data)
+    malformed = false
+    return Response.json({ status: 'completed', output: [{ content: [{ type: 'output_text', text }] }] })
   })
   const calls = []
   const previous = process.env.OPENAI_API_KEY
@@ -128,9 +131,13 @@ test('live inline audits use Luna for indexed highlights, then for the requested
     ['room.', 10, 15],
     ['Book again.', 16, 27],
   ])
+  malformed = true
+  const retried = await audit(request({ ...body, stage: 'highlights' }))
+  assert.deepEqual((await retried.json()).findings, findings)
+  assert.equal(calls.length, 4)
 })
 
-test('inline highlights keep a short phrase and discard whole requests, multiline spans, and lone connectors', () => {
+test('inline highlights discard oversized spans, multiline spans, and lone connectors', () => {
   const prompt = 'Add a list of bookings.\nLet students fix it.'
   const words = indexedWords(prompt)
   const ranges = [[1, 9], [3, 3], [4, 1], [5, 3], [8, 2]]
@@ -138,6 +145,14 @@ test('inline highlights keep a short phrase and discard whole requests, multilin
     firstWord, wordCount, type: 'ambiguity',
   })))
   assert.deepEqual(findings.map(({ start, end }) => prompt.slice(start, end)), ['list of bookings.', 'fix it.'])
+})
+
+test('inline highlights accept a valid span covering a short prompt', () => {
+  const prompt = 'User enters the bill'
+  const findings = anchorHighlights(prompt, indexedWords(prompt), [
+    { firstWord: 1, wordCount: 4, type: 'incompleteness' },
+  ])
+  assert.deepEqual(findings, [{ id: 1, type: 'incompleteness', start: 0, end: prompt.length }])
 })
 
 test('inline anchoring preserves all three model categories without inventing findings for an empty response', () => {
@@ -149,7 +164,7 @@ test('inline anchoring preserves all three model categories without inventing fi
   assert.deepEqual(anchorHighlights(prompt, words, []), [])
 })
 
-test('chat streams categories, quotes, and explanations for every finding in both formats', async t => {
+test('chat streams detailed findings and distinguishes empty results from interrupted streams', async t => {
   const previous = process.env.OPENAI_API_KEY
   process.env.OPENAI_API_KEY = 'test-placeholder'
   t.after(() => {
@@ -157,17 +172,24 @@ test('chat streams categories, quotes, and explanations for every finding in bot
     else process.env.OPENAI_API_KEY = previous
   })
   const findings = [
-    { type: 'ambiguity', topic: 'Booking changes', explanation: 'Students may be able to view bookings or also change them.', question: 'Which changes are allowed?' },
-    { type: 'incompleteness', topic: 'Booking conflicts', explanation: 'Two groups could arrive expecting to use the same room.', question: 'What happens if two bookings overlap?' },
+    { type: 'ambiguity', topic: 'Booking changes', explanation: 'Managing a booking could mean viewing it or rescheduling it. A student whose plans change would have different options in each case.', question: 'Which changes are allowed?' },
+    { type: 'incompleteness', topic: 'Booking conflicts', explanation: 'The prompt gives no rule for overlapping bookings. Two groups could arrive expecting to use the same room.', question: 'What happens if two bookings overlap?' },
   ].map(item => ({ ...item, excerpt: 'manage bookings', occurrence: 1, assumption: '' }))
-  const payload = JSON.stringify({ findings })
+  let payload = JSON.stringify({ findings })
+  let endType = 'response.completed'
   t.mock.method(globalThis, 'fetch', async (_url, options) => {
     const request = JSON.parse(options.body)
     assert.equal(request.model, 'gpt-6.1-terra')
     assert.equal(request.reasoning.effort, 'high')
+    assert.match(request.instructions, /Read the stated goal and each sentence of the scenario/)
+    assert.match(request.instructions, /one focused clarification question/)
+    assert.match(request.instructions, /explanation field for two or three sentences/)
     assert.ok(request.text.format.schema.properties.findings.items.required.includes('explanation'))
+    const events = [payload.slice(0, 32), payload.slice(32)].filter(Boolean)
+      .map(delta => ({ type: 'response.output_text.delta', delta }))
+    if (endType) events.push({ type: endType })
     return new Response(
-      [payload.slice(0, 32), payload.slice(32)].map(delta => 'data: ' + JSON.stringify({ type: 'response.output_text.delta', delta }) + '\n\n').join(''),
+      events.map(event => 'data: ' + JSON.stringify(event) + '\n\n').join(''),
     )
   })
   const chatRequest = accept => new Request('http://localhost:3000/api/chat', {
@@ -181,10 +203,22 @@ test('chat streams categories, quotes, and explanations for every finding in bot
     ['ambiguity', 'manage bookings'],
     ['incompleteness', 'manage bookings'],
   ])
+  assert.deepEqual(rows.map(({ question }) => question), findings.map(item => item.question))
   assert.deepEqual(rows.map(({ explanation }) => explanation), findings.map(item => item.explanation))
   const legacy = await chat(chatRequest('text/plain'))
   assert.match(legacy.headers.get('content-type'), /text\/plain/)
   const legacyText = await legacy.text()
   assert.match(legacyText, /\[\[manage bookings\]\]/)
-  assert.ok(legacyText.includes(`${findings[0].explanation}\n${findings[0].question}`))
+  assert.ok(legacyText.includes(`{{${findings[0].topic}}}\n${findings[0].explanation}\n${findings[0].question}`))
+
+  payload = '{"findings":[]}'
+  const message = async () => JSON.parse(await (await chat(chatRequest('application/x-ndjson'))).text()).message
+  assert.equal(await message(), 'No open decisions in this prompt.')
+  endType = 'response.incomplete'
+  assert.match(await message(), /did not complete/)
+  endType = null
+  assert.match(await message(), /stream ended early/)
+  endType = 'response.completed'
+  payload = '{"findings":['
+  assert.match(await message(), /invalid feedback/)
 })

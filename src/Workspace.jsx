@@ -42,7 +42,7 @@ export default function Workspace({ storageKey, task, condition, mode, onBusy })
   }, [draft, ready, storageKey])
   useEffect(() => { onBusy(false); return () => onBusy(false) }, [onBusy])
   const staged = condition === 'promptlint' && mode === 'live'
-  const auditRevision = staged ? 8 : 4
+  const auditRevision = staged ? 9 : 4
   const currentAudit = [...draft.audits].reverse().find(item => item.prompt === draft.prompt && item.revision === auditRevision) || null
   const baseAudit = currentAudit || [...draft.audits].reverse().find(item => typeof item.prompt === 'string' && (!staged || item.revision === auditRevision))
   const liveFindings = currentAudit ? currentAudit.findings : baseAudit ? rebaseFindings(baseAudit.prompt, draft.prompt, baseAudit.findings) : []

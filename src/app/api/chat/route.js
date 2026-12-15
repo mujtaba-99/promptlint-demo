@@ -22,14 +22,9 @@ const chatSchema = {
   },
 }
 
-const chatInstructions = auditInstructions + `
-For each finding, write an explanation of one or two sentences before asking the
-question. Explain what is unclear, missing, or conflicting and give a concrete
-example of how that could affect someone using the app. For ambiguity, name the
-plausible interpretations when they would lead to different behavior. For
-inconsistency, identify the rules that conflict. Keep the question focused on the
-decision the user needs to make. Avoid repeating the question or deciding for them.
-`
+const chatInstructions = `${auditInstructions}
+
+For each finding, use the explanation field for two or three sentences. Describe the specific gap, ambiguity, or conflict and explain why it matters for someone using the app. Use a concrete example from the scenario or show how two plausible interpretations would lead to different behavior. Preserve what the user already specified. Then use the question field to ask what the user wants the app to do. Avoid repeating the question, deciding on the user's behalf, or adding optional features just to make the response longer.`
 
 function completeFindings(text) {
   const key = text.indexOf('"findings"')
@@ -117,7 +112,12 @@ export async function POST(request) {
                 shown = text
               }
             }
-            if (!shown && !sent) sendMessage('No open decisions in this prompt.')
+            let result
+            try { result = JSON.parse(raw) } catch { /* Validate the final payload below. */ }
+            if (!Array.isArray(result?.findings) || (result.findings.length && !shown && !sent)) {
+              throw new Error('The model returned invalid feedback. Please try again.')
+            }
+            if (result.findings.length === 0) sendMessage('No open decisions in this prompt.')
           })
         } catch (error) {
           if (error.name !== 'AbortError') sendMessage(`${shown ? '\n\n' : ''}${error.message || 'The audit failed. Please try again.'}`)
