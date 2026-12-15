@@ -37,7 +37,7 @@ test.afterAll(async () => {
   await db?.close()
 })
 
-async function submitSurvey(page, heading) {
+async function submitSurvey(page, heading, firstCondition = 'A') {
   await expect(page.getByRole('heading', { name: heading })).toBeVisible()
   await expect(page.getByText(/Allow about (three|four) minutes/)).toHaveCount(0)
   const choices = await page.locator('fieldset.study-choice').all()
@@ -45,7 +45,15 @@ async function submitSurvey(page, heading) {
   expect(choices.length).toBe(final ? 7 : 16)
   for (const field of choices) {
     if (final) {
-      await expect(field.getByRole('radio')).toHaveCount(3)
+      const expectedOrder = firstCondition === 'A'
+        ? ['inline', 'no_clear_preference', 'chat']
+        : ['chat', 'no_clear_preference', 'inline']
+      await expect.poll(() => field.getByRole('radio').evaluateAll(radios => radios.map(radio => radio.value))).toEqual(expectedOrder)
+      const [firstName, secondName] = firstCondition === 'A'
+        ? ['Inline Feedback', 'Chat Feedback']
+        : ['Chat Feedback', 'Inline Feedback']
+      await expect(field.getByRole('radio').first()).toHaveAccessibleName(firstName + ' (First system)')
+      await expect(field.getByRole('radio').last()).toHaveAccessibleName(secondName + ' (Second system)')
       await field.getByRole('radio', { name: 'No clear preference', exact: true }).check()
     } else {
       await field.getByRole('radio', { name: '4', exact: true }).check()
@@ -226,7 +234,7 @@ for (let order = 2; order <= 8; order++) {
     for (const stage of stages) {
       if (stage.kind === 'survey') {
         await submitSurvey(page, stage.survey === 'final' ? 'Compare the two systems'
-          : (stage.condition === 'A' ? 'Inline Feedback' : 'Chat Feedback') + ' questionnaire')
+          : (stage.condition === 'A' ? 'Inline Feedback' : 'Chat Feedback') + ' questionnaire', stages[0].condition)
         continue
       }
       const inline = stage.condition === 'A'

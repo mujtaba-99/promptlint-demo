@@ -14,7 +14,7 @@ export default function StudyApplication(props) {
   return <QueryClientProvider client={client}><StudyFlow {...props} /></QueryClientProvider>
 }
 
-function StudyFlow({ link, consent, consentVersion, replay }) {
+function StudyFlow({ link, firstCondition, consent, consentVersion, replay }) {
   const [tab, setTab] = useState(null)
   const client = useQueryClient()
   const queryKey = ['study', link, tab]
@@ -109,7 +109,7 @@ function StudyFlow({ link, consent, consentVersion, replay }) {
       : <>
         {query.isError && <p className="banner error" role="status">Connection interrupted. The task timer continues.</p>}
         {stage?.kind === 'survey'
-          ? <StudySurvey key={state.id + ':' + stageIndex} state={state} command={command} update={update} />
+          ? <StudySurvey key={state.id + ':' + stageIndex} firstCondition={firstCondition} state={state} command={command} update={update} />
           : <StudyAttempt key={state.id + ':' + stageIndex} state={state} command={command} update={update}
               path={path} tab={tab} refresh={query.refetch} starting={start.isPending} startError={start.error}
               retryStart={() => start.mutate(stageIndex)} />}
