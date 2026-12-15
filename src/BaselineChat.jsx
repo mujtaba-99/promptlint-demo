@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 import { post } from './client-utils.js'
 import ConfirmSubmit from './ConfirmSubmit.jsx'
 import FeedbackGroups from './FeedbackGroups.jsx'
+import StudyFinish from './study/StudyFinish.jsx'
+import { readStudyChat } from './study/transport.js'
 
 function ChatText({ text }) {
   let shownQuote = ''
@@ -24,7 +26,16 @@ function ChatText({ text }) {
   })
 }
 
-export default function BaselineChat({ storageKey, task, condition, mode, onBusy }) {
+function restoredChat(rows) {
+  return rows.flatMap(row => [
+    { id: row.id, role: 'user', text: row.content, persisted: true },
+    { id: row.id + ':answer', messageId: row.id, role: 'assistant', ...row.feedback,
+      text: row.feedback?.text || '', requestId: row.requestId,
+      error: row.status === 'failed' ? row.error || 'Feedback could not be loaded. Try again.' : null },
+  ])
+}
+
+export default function BaselineChat({ storageKey, task, condition, mode, onBusy, study }) {
   const [messages, setMessages] = useState([])
   const [draft, setDraft] = useState('')
   const [ready, setReady] = useState(false)
@@ -35,7 +46,14 @@ export default function BaselineChat({ storageKey, task, condition, mode, onBusy
   const [submittedPrompt, setSubmittedPrompt] = useState('')
   const logRef = useRef(null)
   const controller = useRef(null)
+  const studyRef = useRef(study)
+  studyRef.current = study
   useEffect(() => {
+    if (studyRef.current) {
+      setMessages(restoredChat(studyRef.current.attempt.messages))
+      setReady(true)
+      return () => controller.current?.abort()
+    }
     try {
       const saved = JSON.parse(localStorage.getItem(storageKey) || 'null')
       if (saved && Array.isArray(saved.messages)) {
@@ -47,12 +65,68 @@ export default function BaselineChat({ storageKey, task, condition, mode, onBusy
     return () => controller.current?.abort()
   }, [storageKey])
   useEffect(() => {
-    if (!ready) return
+    if (!ready || studyRef.current) return
     try { localStorage.setItem(storageKey, JSON.stringify({ messages, submittedPrompt })) } catch { setError('Browser storage is unavailable or full.') }
   }, [messages, submittedPrompt, ready, storageKey])
+  const savedMessages = study?.attempt.messages
+  const savedSignature = savedMessages ? JSON.stringify(savedMessages) : null
+  useEffect(() => {
+    if (savedSignature === null || sending) return
+    const restored = restoredChat(JSON.parse(savedSignature))
+    setMessages(items => {
+      const byId = new Map(restored.map(item => [item.id, item]))
+      for (const item of items) {
+        const saved = byId.get(item.id)
+        const stillSaving = saved?.role === 'assistant' && !saved.findings?.length && !saved.text && !saved.error
+        if (!saved || stillSaving) byId.set(item.id, item)
+      }
+      return [...byId.values()]
+    })
+  }, [savedSignature, sending])
   useEffect(() => { if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight }, [messages])
   const lastUser = [...messages].reverse().find(item => item.role === 'user')?.text || ''
+  const latestMessage = [...messages].reverse().find(item => item.role === 'user')
+  const eligible = latestMessage?.persisted ? latestMessage : null
   const submitted = Boolean(submittedPrompt) && submittedPrompt === lastUser
+  const composer = study ? study.draft.value : draft
+  const frozen = Boolean(study?.frozen)
+  async function sendStudy(previous) {
+    const prompt = previous ? messages.find(item => item.id === previous.messageId)?.text : composer.trim()
+    if (!prompt || sending || frozen) return
+    const messageId = previous?.messageId || crypto.randomUUID()
+    const answerId = messageId + ':answer'
+    const ctrl = new AbortController()
+    controller.current = ctrl
+    const draftRevision = previous ? undefined : study.draft.change('').revision
+    setSending(true)
+    setError('')
+    setMessages(items => previous
+      ? items.map(item => item.id === answerId ? { ...item, text: '', findings: [], error: null } : item)
+      : [...items, { id: messageId, role: 'user', text: prompt, persisted: false },
+        { id: answerId, role: 'assistant', messageId, text: '', findings: [] }])
+    let requestId = previous?.requestId
+    try {
+      const response = await study.feedback({ kind: 'chat', text: prompt, messageId, retryOf: requestId, draftRevision }, ctrl.signal)
+      await readStudyChat(response, frame => {
+        if (frame.requestId) requestId = frame.requestId
+        if (frame.accepted && draftRevision) study.draft.accepted({ revision: draftRevision })
+        if (studyRef.current.frozen) return
+        setMessages(items => items.map(item => {
+          if (item.id === messageId && frame.accepted) return { ...item, persisted: true }
+          if (item.id !== answerId) return item
+          if (frame.reset) return { ...item, text: '', findings: [] }
+          if (frame.finding) return { ...item, findings: [...item.findings, frame.finding] }
+          if (frame.message) return { ...item, text: item.text + frame.message }
+          return item
+        }))
+      })
+    } catch (error) {
+      if (!ctrl.signal.aborted) setMessages(items => items.map(item => item.id === answerId
+        ? { ...item, requestId: error.requestId || requestId, error: error.message } : item))
+    } finally {
+      if (controller.current === ctrl) { controller.current = null; setSending(false) }
+    }
+  }
   async function send() {
     const prompt = draft.trim()
     if (!prompt || sending) return
@@ -123,22 +197,34 @@ export default function BaselineChat({ storageKey, task, condition, mode, onBusy
   }
   if (!ready) return <section className="card editor-card" role="status">Restoring chat…</section>
   return <section className="card editor-card chat-card">
-    <div className="chat-log" ref={logRef} aria-live="polite">
+    <div className={`chat-log${study ? ' study-sensitive' : ''}`} ref={logRef} aria-live="polite">
       {messages.length === 0 && <p className="chat-empty">Send your prompt. Feedback appears here as it is written.</p>}
-      {messages.map((item, index) => <div key={index} className={`chat-bubble ${item.role}`}>
+      {messages.map((item, index) => <div key={item.id || index} className={`chat-bubble ${item.role}`}>
         {item.role === 'user' ? item.text : <>
           <FeedbackGroups findings={item.findings} quoteExcerpt />
           {item.text && <ChatText text={item.text} />}
-          {!item.text && !item.findings?.length && <span className="spinner" aria-label="Writing feedback" />}
+          {item.error && <div className="study-chat-error"><p role="status">{item.error}</p>
+            {!frozen && <button type="button" disabled={sending} onClick={() => {
+              study.log('feedback_retry_clicked', { requestId: item.requestId })
+              sendStudy(item)
+            }}>Retry</button>}
+          </div>}
+          {!item.error && !item.text && !item.findings?.length && !frozen && <span className="spinner" aria-label="Writing feedback" />}
         </>}
       </div>)}
     </div>
     <div className="chat-compose">
-      <textarea aria-label="Prompt message" value={draft} maxLength={20000} placeholder="Write your prompt…" disabled={sending} onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }} />
-      <button className="primary" type="button" disabled={!draft.trim() || sending} onClick={send}>Send</button>
+      <textarea aria-label="Prompt message" value={composer} maxLength={20000} placeholder="Write your prompt…" disabled={sending || frozen}
+        onBlur={() => { if (study && !frozen) study.draft.persist().catch(() => {}) }}
+        onChange={e => study ? study.draft.change(e.target.value) : setDraft(e.target.value)}
+        onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); if (study) sendStudy(); else send() } }} />
+      <button className="primary" type="button" disabled={!composer.trim() || sending || frozen} onClick={() => study ? sendStudy() : send()}>Send</button>
     </div>
-    <div className="actions"><button type="button" disabled={!lastUser || submitting || submitted || sending} onClick={() => setConfirming(true)}>{submitting ? 'Submitting…' : submitted ? 'Submitted' : 'Submit prompt'}</button></div>
-    <ConfirmSubmit open={confirming} busy={submitting} onCancel={() => { if (!submitting) setConfirming(false) }} onConfirm={submit} />
+    {study ? <StudyFinish eligible={eligible?.text} frozen={frozen} onSubmit={() => study.onSubmit(eligible?.id)}
+      log={study.log} chat unsent={Boolean(composer.trim())} /> : <>
+      <div className="actions"><button type="button" disabled={!lastUser || submitting || submitted || sending} onClick={() => setConfirming(true)}>{submitting ? 'Submitting…' : submitted ? 'Submitted' : 'Submit prompt'}</button></div>
+      <ConfirmSubmit open={confirming} busy={submitting} onCancel={() => { if (!submitting) setConfirming(false) }} onConfirm={submit} />
+    </>}
     {error && <p className="banner error" role="alert">{error}</p>}
   </section>
 }

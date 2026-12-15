@@ -39,11 +39,18 @@ test('a quote that is not exact still anchors inside the prompt', () => {
   assert.equal(partial.excerpt, 'list of rooms')
   assert.throws(() => normalizeFindings('missing', [{ ...finding, type: 'blue' }]), /Invalid finding/)
 })
-test('overlapping highlights never duplicate or remove text', () => {
-  const prompt = 'abcdefghij'
-  const parts = segmentsFor(prompt, [{ start: 1, end: 6 }, { start: 3, end: 8 }, { start: null, end: null }])
+test('overlapping highlights share one range and neighboring highlights stay separate', () => {
+  const prompt = 'abcdefghijkl'
+  const first = { start: 1, end: 4 }
+  const second = { start: 3, end: 6 }
+  const third = { start: 5, end: 8 }
+  const neighbor = { start: 8, end: 10 }
+  const parts = segmentsFor(prompt, [third, second, first, neighbor, { start: null, end: null }])
   assert.equal(parts.map(p => p.text).join(''), prompt)
-  assert.equal(parts.find(p => p.start === 3).findings.length, 2)
+  assert.deepEqual(parts.filter(p => p.findings.length), [
+    { start: 1, text: 'bcdefgh', findings: [first, second, third] },
+    { start: 8, text: 'ij', findings: [neighbor] },
+  ])
 })
 function request(body, origin = 'http://localhost:3000') {
   return new Request('http://localhost:3000/api/audit', { method: 'POST', headers: { 'Content-Type': 'application/json', origin }, body: JSON.stringify(body) })

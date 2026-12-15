@@ -6,8 +6,8 @@ export function fail(message, status = 400) { throw Object.assign(new Error(mess
 export const validId = id => typeof id === 'string' && /^[a-zA-Z0-9-]{10,80}$/.test(id)
 export const dataPath = (...parts) => resolve(process.cwd(), 'data', ...parts)
 
-export function validatePrompt(b) {
-  const task = loadStudy().tasks.find(t => t.number === b.taskNumber)
+export function validatePrompt(b, studyTask) {
+  const task = studyTask?.number === b.taskNumber ? studyTask : loadStudy().tasks.find(t => t.number === b.taskNumber)
   if (!task) fail('Unknown task.')
   if (typeof b.prompt !== 'string' || !b.prompt.trim() || b.prompt.length > 20000) fail('Write a prompt of 1–20,000 characters.')
   return task
