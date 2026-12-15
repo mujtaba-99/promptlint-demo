@@ -222,7 +222,7 @@ export default function BaselineChat({ storageKey, task, condition, mode, onBusy
     </div>
     {study ? <StudyFinish eligible={eligible?.text} frozen={frozen} onSubmit={() => study.onSubmit(eligible?.id)}
       log={study.log} chat unsent={Boolean(composer.trim())} /> : <>
-      <div className="actions"><button type="button" disabled={!lastUser || submitting || submitted || sending} onClick={() => setConfirming(true)}>{submitting ? 'Submitting…' : submitted ? 'Submitted' : 'Submit prompt'}</button></div>
+      <div className="actions"><button className="primary" type="button" disabled={!lastUser || submitting || submitted || sending} onClick={() => setConfirming(true)}>{submitting ? 'Submitting…' : submitted ? 'Submitted' : 'Submit prompt'}</button></div>
       <ConfirmSubmit open={confirming} busy={submitting} onCancel={() => { if (!submitting) setConfirming(false) }} onConfirm={submit} />
     </>}
     {error && <p className="banner error" role="alert">{error}</p>}

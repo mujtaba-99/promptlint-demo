@@ -145,7 +145,7 @@ test('participant completes both modes and all study stages through the browser'
   await chat.fill('This draft was never sent.')
   await page.getByRole('button', { name: "I'm satisfied with my prompt" }).click()
   await expect(page.getByLabel('Final prompt preview')).toHaveText('Write an event registration prompt.')
-  await expect(page.getByLabel('Final prompt preview')).toHaveCSS('color', 'rgb(37, 44, 40)')
+  await expect(page.getByLabel('Final prompt preview')).toHaveCSS('color', 'rgb(24, 34, 48)')
   await expect(page.getByText('The draft in the message box will not be submitted.')).toBeVisible()
   await page.getByRole('button', { name: 'Submit final prompt' }).click()
 

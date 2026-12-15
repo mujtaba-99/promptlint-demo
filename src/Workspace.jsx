@@ -235,7 +235,7 @@ export default function Workspace({ storageKey, task, condition, mode, onBusy, s
       {checking && <span className="spinner prompt-spinner" role="status" aria-label="Checking your prompt" />}
     </div>
     {study ? <StudyFinish eligible={shownPrompt} frozen={frozen} onSubmit={study.onSubmit} log={study.log} /> : <>
-      <div className="actions"><button type="button" disabled={!draft.prompt.trim() || submitting || submitted} onClick={() => setConfirming(true)}>{submitting ? 'Submitting…' : submitted ? 'Submitted' : 'Submit prompt'}</button></div>
+      <div className="actions"><button className="primary" type="button" disabled={!draft.prompt.trim() || submitting || submitted} onClick={() => setConfirming(true)}>{submitting ? 'Submitting…' : submitted ? 'Submitted' : 'Submit prompt'}</button></div>
       <ConfirmSubmit open={confirming} busy={submitting} onCancel={() => { if (!submitting) setConfirming(false) }} onConfirm={submit} />
     </>}
     {error && <p className="banner error" role="alert">{error} {study && !frozen && auditFailure.current?.version === promptVersion &&
