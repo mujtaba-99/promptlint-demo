@@ -1,12 +1,22 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { assignmentFor, protocol, validatedAnswers } from '../src/lib/study/protocol.js'
-import { hashAccessCode, matchAccessCode } from '../src/lib/study/access.js'
+import { assignmentFor, protocol, studyEntry, studyLinkCount, validatedAnswers } from '../src/lib/study/protocol.js'
+import { hashAccessCode, matchAccessCode, matchDirectAccessCode, newAccessCode } from '../src/lib/study/access.js'
 import { createStudyDatabase, studyTestRpc, studyDbResponse } from './fixtures/study-db.js'
 import { GET, POST } from '../src/app/api/study/[order]/route.js'
 import { POST as feedback } from '../src/app/api/study/[order]/feedback/route.js'
 
-const fill = items => Object.fromEntries(items.filter(i => !i.optional).map(item => [item.id, item.type === 'tlx' ? 50 : item.na ? 'na' : 4]))
+const fill = items => Object.fromEntries(items.filter(i => !i.optional).map(item => [
+  item.id, item.type === 'comparison_choice' ? 'no_clear_preference' : item.type === 'tlx' ? 50 : item.na ? 'na' : 4,
+]))
+test('provisioned direct access codes contain six letters and digits', () => {
+  const code = newAccessCode()
+  assert.match(code, /^[A-Z0-9]{6}$/)
+  assert.match(code, /[A-Z]/)
+  assert.match(code, /[0-9]/)
+  assert.equal(matchDirectAccessCode(code.toLowerCase(), code), true)
+  assert.equal(matchDirectAccessCode('ABCDEF', code), false)
+})
 test('eight study orders balance task position, condition, and immediate transitions', () => {
   const summaries = [new Map(), new Map(), new Map()]
   for (let order = 1; order <= 8; order++) {
@@ -26,13 +36,27 @@ test('eight study orders balance task position, condition, and immediate transit
   assert.equal(assignmentFor('01'), null)
 })
 
-test('questionnaires distinguish unanswered fields, zero workload, and allowed N/A answers', () => {
+test('sixteen entry links map to two cycles of the original eight study orders', () => {
+  assert.equal(studyLinkCount, 16)
+  for (let link = 1; link <= 16; link++) {
+    const order = link <= 8 ? link : link - 8
+    assert.deepEqual(studyEntry(String(link)), { link, order })
+  }
+  for (const invalid of ['0', '01', '17', '1.0', ' 1']) assert.equal(studyEntry(invalid), undefined)
+})
+
+test('revised questionnaires accept seven-point workload and named comparisons, while pilot scales still validate', () => {
   const answers = fill(protocol.surveys.condition)
   assert.equal(validatedAnswers(protocol.surveys.condition, {}, true), null)
-  assert.deepEqual(validatedAnswers(protocol.surveys.condition, { ...answers, performance: 0 }, true), { ...answers, performance: 0 })
+  assert.deepEqual(validatedAnswers(protocol.surveys.condition, { ...answers, performance: 1 }, true), { ...answers, performance: 1 })
+  assert.equal(validatedAnswers(protocol.surveys.condition, { ...answers, performance: 0 }, true), null)
   assert.equal(validatedAnswers(protocol.surveys.condition, { ...answers, performance: 21 }, true), null)
   assert.equal(validatedAnswers(protocol.surveys.condition, { ...answers, S1: 'na' }, true), null)
-  assert.ok(validatedAnswers(protocol.surveys.final, fill(protocol.surveys.final), true))
+  const comparisons = fill(protocol.surveys.final)
+  assert.ok(validatedAnswers(protocol.surveys.final, comparisons, true))
+  assert.equal(validatedAnswers(protocol.surveys.final, { ...comparisons, C1: 4 }, true), null)
+  assert.deepEqual(validatedAnswers([{ id: 'mental', type: 'tlx' }], { mental: 0 }, true), { mental: 0 })
+  assert.deepEqual(validatedAnswers([{ id: 'C1', type: 'comparison', na: true }], { C1: 4 }, true), { C1: 4 })
 })
 
 test('database completes all eight study orders with immutable deadlines, protected assignments, and correct final prompts', async () => {
@@ -79,6 +103,52 @@ test('database completes all eight study orders with immutable deadlines, protec
           await action('save', { ...address, text: 'A saved draft', revision: 2 })
           await action('save', { ...address, text: 'Old draft', revision: 1 })
           assert.equal((await action('sync')).attempt.prompt, 'A saved draft')
+          if (order === 1 && def.position === 1) {
+            const requestId = crypto.randomUUID()
+            const pending = await action('model_begin', { ...address, kind: 'highlights', revision: 2,
+              model: 'test', reasoning: 'none', requestId })
+            assert.equal(pending.text, 'A saved draft')
+            await rpc('study_finish_request', requestId, 'succeeded', {
+              findings: [
+                { id: 1, type: 'incompleteness', start: 2, end: 7 },
+                { id: 2, type: 'ambiguity', start: 4, end: 7 },
+                { id: 3, type: 'inconsistency', start: 8, end: 13 },
+              ],
+            }, null, null, null)
+            assert.equal((await db.query('select count(*)::int n from study_prompt_versions where attempt_id=$1', [attempt.id])).rows[0].n, 0)
+
+            await action('save', { ...address, text: 'Temporary edit', revision: 3 })
+            const emptyId = crypto.randomUUID()
+            await action('model_begin', { ...address, kind: 'highlights', revision: 3, model: 'test', reasoning: 'none', requestId: emptyId })
+            await rpc('study_finish_request', emptyId, 'succeeded', { findings: [] }, null, null, null)
+            const event = (id, prompt) => ({ id: crypto.randomUUID(), type: 'audit_rendered',
+              at: new Date().toISOString(), metadata: { requestId: id }, renderedPrompt: prompt })
+            const visible = event(requestId, 'A saved draft')
+            await action('event', { attemptId: attempt.id, events: [
+              event(emptyId, 'Temporary edit'), event(requestId, 'Wrong prompt'), visible,
+            ] })
+            await action('event', { attemptId: attempt.id, events: [visible] })
+            assert.deepEqual((await db.query('select revision,prompt from study_rendered_prompt_versions where attempt_id=$1', [attempt.id])).rows,
+              [{ revision: 2, prompt: 'A saved draft' }])
+            const engagement = () => db.query(
+              'select highlights_shown,highlights_opened,highlights_unopened,hover_events::integer,opened_ids,hover_counts_by_highlight from study_inline_highlight_engagement where attempt_id=$1',
+              [attempt.id])
+            assert.deepEqual((await engagement()).rows[0].opened_ids, [])
+            const hover = (findingIds, id = requestId) => ({
+              id: crypto.randomUUID(), type: 'feedback_opened', at: new Date().toISOString(), metadata: { requestId: id, findingIds },
+            })
+            const repeated = hover('2')
+            await action('event', { attemptId: attempt.id, events: [
+              { ...hover('3'), at: new Date(Date.parse(visible.at) - 5000).toISOString() },
+              hover('1,2,2'), repeated, repeated, hover('99'), hover('3', emptyId),
+            ] })
+            assert.deepEqual((await engagement()).rows, [{
+              highlights_shown: 3, highlights_opened: 2, highlights_unopened: 1,
+              hover_events: 2, opened_ids: [1, 2], hover_counts_by_highlight: { 1: 1, 2: 2, 3: 0 },
+            }])
+            assert.equal((await db.query('select count(*)::int n from study_inline_drafts where attempt_id=$1', [attempt.id])).rows[0].n, 1)
+            await action('save', { ...address, text: 'A saved draft', revision: 4 })
+          }
         } else {
           messageId = crypto.randomUUID()
           const kind = 'chat'
@@ -106,7 +176,7 @@ test('database completes all eight study orders with immutable deadlines, protec
       assert.equal(state.status, 'complete')
     }
     assert.equal((await db.query('select count(*)::int n from study_trial_metrics')).rows[0].n, 32)
-    assert.equal((await db.query('select count(*)::int n from study_post_condition_results where raw_tlx_mean = 50')).rows[0].n, 16)
+    assert.equal((await db.query('select count(*)::int n from study_post_condition_results where raw_tlx_mean = 4 and tlx_scale_min = 1 and tlx_scale_max = 7')).rows[0].n, 16)
   } finally { await db.close() }
 })
 
@@ -131,17 +201,18 @@ test('study HTTP handlers gate consent and automatically retry chat once without
     ]
     return new Response(events.map(event => 'data: ' + JSON.stringify(event) + '\n\n').join(''))
   })
-  await db.query('insert into study_participants(participant_code,access_code_hash,assigned_order) values($1,$2,5)', ['PILOT-5',await hashAccessCode('test-code')])
+  await db.query('insert into study_participants(participant_code,access_code,assigned_order) values($1,$2,5)', ['PILOT-5','TEST25'])
   const tab = crypto.randomUUID()
-  const params = Promise.resolve({ order: '5' })
+  const params = Promise.resolve({ order: '13' })
   let cookie
-  const req = (body, suffix = '') => new Request('http://localhost/api/study/5' + suffix, {
+  const req = (body, suffix = '') => new Request('http://localhost/api/study/13' + suffix, {
     method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', 'x-study-tab': tab, ...(cookie ? { Cookie: cookie } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   })
   assert.equal((await GET(req(), { params })).status, 401)
-  const login = { action: 'login', participant: 'PILOT-5', accessCode: 'test-code', consentVersion: protocol.consentVersion }
+  const login = { action: 'login', participant: 'PILOT-5', accessCode: 'test25', consentVersion: protocol.consentVersion }
   assert.equal((await POST(req(login), { params })).status, 400)
+  assert.equal((await POST(req({ ...login, consent: true, accessCode: 'TEST26' }), { params })).status, 401)
   const authenticated = await POST(req({ ...login, consent: true }), { params })
   assert.equal(authenticated.status, 200)
   cookie = authenticated.headers.get('set-cookie').split(';')[0]

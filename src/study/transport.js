@@ -1,3 +1,6 @@
+// Render events can contain up to 20,000 characters. Keep retries under the API body limit.
+export const studyEventBatchSize = 8
+
 export async function studyFetch(url, tab, body, signal) {
   const response = await fetch(url, {
     method: body === undefined ? 'GET' : 'POST',

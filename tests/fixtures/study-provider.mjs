@@ -9,8 +9,10 @@ globalThis.fetch = async (resource, options) => {
     return new Response(data.map(event => 'data: ' + JSON.stringify(event) + '\n\n').join(''))
   }
   const input = JSON.parse(payload.input)
+  const first = { firstWord: 1, wordCount: 2, type: 'incompleteness' }
+  const overlapping = { firstWord: 2, wordCount: 3, type: 'ambiguity' }
   const result = input.targets ? { details: input.targets.map(({ id }) => ({ id, topic: 'User actions', question: 'What actions should users be able to take?' })) }
-    : { findings: [{ firstWord: 1, wordCount: 2, type: 'incompleteness' }] }
+    : { findings: input.userPrompt === 'Write a study room prompt.' ? [first, overlapping] : [first] }
   return Response.json({ status: 'completed', id: 'test-inline', output: [{ content: [{ type: 'output_text', text: JSON.stringify(result) }] }] })
 }
 

@@ -1,7 +1,7 @@
 {
-  "version": "study-v1",
+  "version": "study-v2",
   "consentVersion": "study-consent-v1",
-  "questionnaireVersion": "study-surveys-v1",
+  "questionnaireVersion": "study-surveys-v2",
   "taskDurationSeconds": 600,
   "demoDurationSeconds": 300,
   "tasks": {
@@ -158,32 +158,32 @@
       {
         "id": "mental",
         "text": "How mentally demanding was the task?",
-        "type": "tlx"
+        "type": "tlx_7"
       },
       {
         "id": "physical",
         "text": "How physically demanding was the task?",
-        "type": "tlx"
+        "type": "tlx_7"
       },
       {
         "id": "temporal",
         "text": "How hurried or rushed was the pace of the task?",
-        "type": "tlx"
+        "type": "tlx_7"
       },
       {
         "id": "performance",
         "text": "How successful were you in accomplishing what you were asked to do?",
-        "type": "tlx"
+        "type": "tlx_7"
       },
       {
         "id": "effort",
         "text": "How hard did you have to work to accomplish your level of performance?",
-        "type": "tlx"
+        "type": "tlx_7"
       },
       {
         "id": "frustration",
         "text": "How insecure, discouraged, irritated, stressed, and annoyed were you?",
-        "type": "tlx"
+        "type": "tlx_7"
       },
       {
         "id": "S1",
@@ -250,44 +250,37 @@
       {
         "id": "C1",
         "text": "Which system helped you write more complete requirements?",
-        "type": "comparison",
-        "na": true
+        "type": "comparison_choice"
       },
       {
         "id": "C2",
         "text": "Which system helped you write clearer and less ambiguous requirements?",
-        "type": "comparison",
-        "na": true
+        "type": "comparison_choice"
       },
       {
         "id": "C3",
         "text": "Which system helped you identify conflicting requirements more effectively?",
-        "type": "comparison",
-        "na": true
+        "type": "comparison_choice"
       },
       {
         "id": "C4",
         "text": "Which system required less mental effort?",
-        "type": "comparison",
-        "na": true
+        "type": "comparison_choice"
       },
       {
         "id": "C5",
         "text": "Which system made it easier to revise your prompt?",
-        "type": "comparison",
-        "na": true
+        "type": "comparison_choice"
       },
       {
         "id": "C6",
         "text": "Which system allowed you to maintain your train of thought more effectively?",
-        "type": "comparison",
-        "na": true
+        "type": "comparison_choice"
       },
       {
         "id": "C7",
         "text": "Which system would you prefer to use for similar tasks in the future?",
-        "type": "comparison",
-        "na": true
+        "type": "comparison_choice"
       },
       {
         "id": "O1",
@@ -297,13 +290,13 @@
       },
       {
         "id": "O2",
-        "text": "What worked well and what did not work well when using PromptLint?",
+        "text": "What worked well and what did not work well when using Inline?",
         "type": "text",
         "optional": true
       },
       {
         "id": "O3",
-        "text": "What worked well and what did not work well when using the conversational system?",
+        "text": "What worked well and what did not work well when using Prompt Chat?",
         "type": "text",
         "optional": true
       }

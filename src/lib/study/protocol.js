@@ -2,8 +2,23 @@ import protocol from '../../../study-protocol.json' with { type: 'json' }
 
 export { protocol }
 
+export const studyLinkCount = 2 * protocol.orders.length
+export const comparisonChoices = [
+  { value: 'inline', label: 'Inline' },
+  { value: 'no_clear_preference', label: 'No clear preference' },
+  { value: 'chat', label: 'Prompt Chat' },
+]
+
 export function studyOrder(value) {
   return /^[1-8]$/.test(String(value)) ? protocol.orders[Number(value) - 1] : undefined
+}
+
+export function studyEntry(value) {
+  const segment = String(value)
+  if (!/^[1-9]\d?$/.test(segment)) return undefined
+  const link = Number(segment)
+  if (link > studyLinkCount) return undefined
+  return { link, order: protocol.orders[(link - 1) % protocol.orders.length].order }
 }
 
 export function assignmentFor(order) {
@@ -33,6 +48,7 @@ export function validatedAnswers(items, answers, complete = false) {
       continue
     }
     const valid = item.type === 'text' ? typeof value === 'string' && value.length <= 4000
+      : item.type === 'comparison_choice' ? comparisonChoices.some(choice => choice.value === value)
       : value === 'na' ? item.na
       : Number.isInteger(value) && (item.type === 'tlx' ? value >= 0 && value <= 100 && value % 5 === 0 : value >= 1 && value <= 7)
     if (!valid) return null

@@ -123,8 +123,10 @@ export default function Workspace({ storageKey, task, condition, mode, onBusy, s
     }
   }, [ready, shownPrompt, promptVersion, currentAudit, mode, task.number, auditRevision, frozen, study?.draft.ready])
   useEffect(() => {
-    if (studyRef.current && currentAudit?.requestId) studyRef.current.log('audit_rendered', { requestId: currentAudit.requestId })
-  }, [currentAudit])
+    if (studyRef.current && !frozen && currentAudit?.requestId && currentAudit.findings.length) {
+      studyRef.current.log('audit_rendered', { requestId: currentAudit.requestId }, currentAudit.prompt)
+    }
+  }, [currentAudit, frozen])
   const detailFailure = useRef(null)
   useEffect(() => {
     if (!ready || !staged || frozen || !currentAudit?.findings.length) return
@@ -202,7 +204,8 @@ export default function Workspace({ storageKey, task, condition, mode, onBusy, s
       if (study) study.log('feedback_opened', { findingIds: key, requestId: currentAudit?.requestId })
       else log('highlightHover', { findingId: key })
     }
-    const rect = mark.getBoundingClientRect()
+    const rect = Array.from(mark.getClientRects()).find(part => event.clientY >= part.top && event.clientY <= part.bottom)
+      || mark.getBoundingClientRect()
     const width = Math.min(320, window.innerWidth - 24)
     let left = rect.left
     if (left + width > window.innerWidth - 12) left = window.innerWidth - width - 12
@@ -210,8 +213,7 @@ export default function Workspace({ storageKey, task, condition, mode, onBusy, s
     const arrow = Math.min(width - 18, Math.max(18, rect.left + rect.width / 2 - left))
     const below = rect.bottom + 14
     const above = below + 220 > window.innerHeight
-    const place = `${key}:${Math.round(rect.left)}:${Math.round(rect.top)}`
-    setHover(prev => prev?.place === place ? prev : { place, findings: group, left, top: above ? rect.top - 14 : below, above, arrow })
+    setHover(prev => prev?.key === key ? prev : { key, findings: group, left, top: above ? rect.top - 14 : below, above, arrow })
   }
   const parts = segmentsFor(shownPrompt, findings)
   const currentDetails = detailBatch?.audit === currentAudit ? detailBatch : null

@@ -13,9 +13,9 @@ This plan records the confirmed researcher decisions and the remaining protocol 
 - Eight participants complete one balanced schedule cycle; additional participants can repeat the eight assignments. This is counterbalancing, not a statistical power justification.
 - Presentation source: HAI Project Presentation Mujtaba (4).pdf, slides 12–15. Latest user instructions supersede the presentation's N=6 with an eight-order schedule. Actual recruitment target still needs confirmation.
 
-## 2. Single study application, eight entry URLs
+## 2. Single study application, sixteen entry URLs
 
-Use a single route such as `/study/[order]` with order 1 through 8, not eight copies of the app. Store a versioned JSON configuration in the repository. Example logical configuration:
+Use a single route such as `/study/[order]` with entry links from 1 through 16. Links 1 through 8 use the matching study order. Links 9 through 16 repeat orders 1 through 8 for a second group of participants. The same controller and versioned configuration serve both groups. Example logical configuration:
 
 ```json
 {
@@ -35,7 +35,7 @@ Use a single route such as `/study/[order]` with order 1 through 8, not eight co
 }
 ```
 
-Server validates order 1–8. Each participant has an assigned order in Supabase; URL is a routing hint, never authorization. Reject mismatched URL with a message asking the participant to use their assigned URL. Do not redirect automatically or change the assignment; do not create or advance a session on the wrong route. Freeze actual assignment and protocol version at session creation. Randomize or preassign recruitment slots independently of participant names; track dropouts and replacement slots. With one complete cycle: 32 trials, 16 per condition, each task four times per condition, two times per task-position, four participants per starting condition. Balanced immediate task transitions across the complete schedule do not eliminate all learning or carryover effects.
+The server resolves each link to an order from 1–8 and checks it against the order assigned in Supabase. The access code authorizes the participant. Reject a link that resolves to a different order with a message asking the participant to use their assigned URL. An order mismatch leaves the assignment and session untouched. Freeze the assignment and protocol version at session creation. Randomize or preassign recruitment slots independently of participant names and track dropouts and replacement slots. One complete cycle has 32 trials, 16 per condition, four appearances per task and condition, two appearances per task and position, and four participants per starting condition. Learning or carryover effects may still occur.
 
 ## 3. Participant flow and state machine
 
@@ -118,7 +118,7 @@ A / Inline: existing prompt editor, automatic audit on pause, exact-span highlig
 
 Freeze the model provider, settings, system prompts, feedback format, audit debounce, history strategy, and app version for each condition before data collection. Keep the current setup: inline uses `gpt-6-luna` with reasoning `none` for highlights and `medium` for details, with a 200 ms pause before requesting highlights. Chat uses `gpt-6.1-terra` with reasoning `high`. Evaluate the two complete systems. Disable uncontrolled engine selection, model fallback, feature flags and system prompt editing in the participant UI. Retain researcher-only test settings in a separate pilot environment.
 
-Inline audits must reference a specific immutable prompt version. Render results for the current version and preserve the existing span and hover behavior. Submission requires no additional audit.
+Inline audits reference a specific draft revision. Supabase keeps a single current draft for recovery. Archive the exact prompt in the research history when its highlights appear. Empty, failed, and stale audits create no prompt snapshots. Record feedback openings separately. Save the final submitted prompt separately, with no additional audit.
 
 Each chat model request includes only the user message sent on that turn and the task context. Earlier user messages and assistant replies stay visible in order and are saved for recovery and research. The server does not send the transcript to the model. Preserve the existing streaming behavior and log model request IDs, response IDs, and failures.
 
@@ -130,7 +130,7 @@ Use UUID primary keys, foreign keys, UTC `timestamptz`, constraints, server-gene
 
 | Table | Essential fields / relationships |
 |---|---|
-| `participants` | `id`, unique `participant_code`, `access_code_hash`, `assigned_order`, `status`, `created_at` |
+| `participants` | `id`, unique `participant_code`, `access_code` or legacy `access_code_hash`, `assigned_order`, `status`, `created_at` |
 | `study_sessions` | `id`, `participant_id` FK, `protocol_version`, assignment snapshot JSON, `current_step`, `status`, `started_at`, `completed_at`, `last_seen_at` |
 | `participant_auth_sessions` | hashed opaque token, participant/session FK, expiry, revoked_at; do not expose to browser DB client |
 | `consent_records` | session FK, consent form version, server acceptance timestamp for the combined study and recording agreement |
@@ -154,13 +154,13 @@ Enforce one active study session per participant unless explicit researcher rese
 ### Iteration definition (raw counters required; comparable derived metric pending)
 
 Record separate counters rather than pretending all automatic audits equal intentional chat turns:
-- Inline: distinct saved prompt revisions, audits requested, successful audits, audits rendered, feedback openings, revisions following feedback (operational definition pending).
+- Inline: distinct prompt versions with displayed highlights, audits requested, successful audits, and feedback openings. For each rendered highlight request, record the number of findings shown, the number of distinct findings opened by hovering, and repeat hover events. A saved recovery draft does not add a research iteration.
 - Chat: user messages sent, successful assistant replies, retries, distinct user messages containing candidate prompts (if coded later); no separate final-prompt editor.
 - Shared: final prompt, task duration, time limit reached, submission mode. If comparing an iteration metric, predefine equivalent observable behavior or report condition-specific interaction counts separately. Derived counters must be reconstructible from raw events; store final counts on attempt completion. Exclude practice and failed/retried requests from successful-response counts.
 
 ## 7. Authentication and security
 
-Researcher manually creates participant codes (P01 etc.), securely random access codes and assigns order 1–8 using Supabase SQL or a restricted provisioning script. No automated order allocator or participant-facing order selector. Store salted password-grade hashes, not plaintext access codes. Show generated code once or rotate/reset; rate-limit login and use generic failure messages. Authenticate via server and issue secure HTTP-only SameSite session cookie with expiry; associate authenticated identity with participant UUID. All reads/writes derive participant/session ownership from authenticated session, never trust user-submitted IDs or route order. No researcher dashboard is required. Researcher manages the study via restricted Supabase access and optional local seed/export scripts; use least-privilege researcher accounts. Supabase secret/service-role keys remain on server; they bypass RLS, so server must enforce ownership explicitly. Enable RLS on exposed tables and deny unnecessary direct access; test anonymous and cross-participant access. Keep model credentials on server. Use HTTPS, validate input and size, restrict exports, redact error logs and separate dev/pilot/production projects or datasets.
+Researchers create participant IDs, assign orders 1–8, and set random six-character access codes with letters and digits using Supabase SQL or the provisioning script. Store the codes directly in the restricted participant table and retain support for existing hashed codes. Rate-limit login and use generic failure messages. Authenticate via server and issue secure HTTP-only SameSite session cookies with expiry. Associate authenticated identity with participant UUID. Derive ownership from the authenticated session. Use restricted Supabase access and local provisioning and export scripts for researcher operations. Keep Supabase secret and service-role keys on the server and enforce ownership on every request. Enable RLS, deny participant access to the participant table, and test anonymous and cross-participant access. Keep model credentials on the server, use HTTPS, validate inputs, restrict exports, redact error logs, and separate pilot and production data.
 
 ## 8. PostHog session replay and research event tracking
 
@@ -183,9 +183,9 @@ Official implementation references (verify selected SDK versions):
 
 Use the questionnaire wording, scales, and applicable N/A options in this section. Store them in versioned configuration with stable item IDs, required/optional rules, and response validation. Restore drafts on reload and leave numeric items unanswered until the participant selects a value. Use the same post-condition survey in both conditions and label it with the current condition. Show the comparative survey after both conditions are complete.
 
-### Post-condition (after each two-task block; target 3 minutes)
+### Post-condition (after each two-task block)
 
-Raw NASA-TLX, all six dimensions: mental demand, physical demand, temporal demand, performance, effort, frustration. Use official instrument wording and anchors; 0–100, step 5, performance 0 perfect / 100 failure. Store raw responses; compute unweighted mean separately. Official: https://www.nasa.gov/human-systems-integration-division/nasa-task-load-index-tlx/ . Hart (2006), DOI 10.1177/154193120605000909.
+Use adapted Raw NASA-TLX with six dimensions: mental demand, physical demand, temporal demand, performance, effort, and frustration. Use a 1–7 scale with labeled endpoints. For performance, 1 means perfect and 7 means failure, so higher values consistently indicate greater workload or worse performance. Store raw responses and compute the unweighted mean. The earlier pilot used 0–100 values in steps of five. Preserve its questionnaire version and analyze scores by scale. See the [NASA instrument overview](https://www.nasa.gov/human-systems-integration-division/nasa-task-load-index-tlx/) and [Hart (2006)](https://doi.org/10.1177/154193120605000909).
 
 Adapted ASQ satisfaction, 1 strongly disagree to 7 strongly agree, optional N/A where appropriate:
 - S1 I am satisfied with how easy it was to complete the tasks using this system.
@@ -203,9 +203,9 @@ Custom feedback items, same scale:
 
 Satisfaction items are adapted from Lewis (1995), DOI 10.1080/10447319509526110; custom items are not validated scales. If participant did not use feedback, allow N/A for applicable items. Report custom items separately, not as validated aggregate. F4 is negatively worded. No forced satisfaction score for N/A.
 
-### Post-study comparative (once; target 4 minutes)
+### Post-study comparative (once)
 
-Use a consistent seven-point comparison with 1 for strongly favor Inline, 4 for both equally, and 7 for strongly favor Chat. Allow unable to judge where applicable.
+Use three labeled choices for each comparison: Inline, No clear preference, and Prompt Chat. The earlier pilot retains its original seven-point comparison. Both questionnaire screens omit suggested completion times.
 - C1 Which system helped you write more complete requirements?
 - C2 Which system helped you write clearer and less ambiguous requirements?
 - C3 Which system helped you identify conflicting requirements more effectively?
@@ -214,14 +214,14 @@ Use a consistent seven-point comparison with 1 for strongly favor Inline, 4 for 
 - C6 Which system allowed you to maintain your train of thought more effectively?
 - C7 Which system would you prefer to use for similar tasks in the future?
 - O1 What are the main reasons for your preferred system?
-- O2 What worked well and what did not work well when using PromptLint?
-- O3 What worked well and what did not work well when using the conversational system?
+- O2 What worked well and what did not work well when using Inline?
+- O3 What worked well and what did not work well when using Prompt Chat?
 
 No per-task difficulty question. No demographics questionnaire in the application. Only two post-condition surveys and one post-study survey are included; demographics are collected separately by the researcher.
 
 ## 10. Researcher operations via Supabase and exports
 
-Confirmed: no custom researcher dashboard. Manage participants, assignments, progress, reset/revoke operations and data review through the Supabase console and restricted SQL queries or local provisioning/export scripts. Provide documented commands for generating a participant code and cryptographically random access code, hashing the access code, manually setting order 1–8 and returning the entry URL and plaintext code once. The researcher distributes the URL/code out of band. Do not insert plaintext credentials into the database, committed seed files or logs. A reset/restart requires an explicit researcher action; never silently overwrite completed data. Export access remains researcher-only.
+Manage participants, assignments, progress, reset and revoke operations, and data review through the Supabase console and restricted SQL queries or local provisioning and export scripts. The provisioning command generates a random six-character access code, sets the researcher-selected order, and returns the entry URL and code for private distribution. Keep access codes out of committed seed files, exports, and research logs. A reset or restart requires an explicit researcher action. Export access remains researcher-only.
 
 Provide CSV/JSON exports: participant/session assignment; task attempts (one row per trial); prompt version histories; separate inline audit/feedback and chat logs; condition and final survey tables; event timings; incidents; replay mapping. Make a separate condition-blind RQ1 export: randomized submission ID, task brief/version and final prompt only; omit condition/order, timestamps, interaction history and replay IDs. Store mapping securely outside evaluator export. Define rubric and evaluator process before scoring. Avoid including credentials or identifiers in analysis exports. Treat capped times as timeouts and aggregate paired condition comparisons at participant level, not independent 32 observations. Support approved withdrawal/deletion in DB, backups and replay vendor data according to retention policy.
 
@@ -235,7 +235,7 @@ Provide CSV/JSON exports: participant/session assignment; task attempts (one row
 6. Run automated tests and end-to-end dry runs for all eight orders on test data; pilot task timing and questionnaire burden; freeze production configuration.
 
 Required acceptance tests:
-- All 8 order URLs produce correct task and demo order; each task exactly once; 2 A and 2 B; full-cycle balance verified programmatically.
+- All 16 entry URLs resolve to the correct one of eight study orders. Each sequence has four distinct tasks, with two in each condition. Verify balance programmatically across each group of eight links.
 - Wrong code, invalid order, order mismatch and cross-participant API access denied; secrets not shipped to browser; researcher-only operations protected; no participant-accessible admin route.
 - Reload during demo, inline editing, chat streaming, both surveys and final screen restores correct state; refresh never extends deadline.
 - Both demos display identical shopping-list brief and fresh input; no demo is scored. Task loading does not consume time; once ready, the deadline is created exactly once without a Start button. Surveys remain editable beyond target durations without forced submission. Wrong-order login does not redirect or create/advance a session. Rapid inline edits update local backup immediately and debounce database writes; refresh restores the latest eligible draft without stale overwrites.
@@ -268,7 +268,7 @@ Required acceptance tests:
 | 14 | Task start | Automatically start when task is opened and ready |
 | 15 | Questionnaires | Use the Section 9 wording, scales, and applicable N/A options. No hard deadline or countdown |
 | 16 | Incorrect order URL | Reject and ask participant to use assigned URL |
-| 17 | Inline autosave | Debounced Supabase saves with immediate local draft backup |
+| 17 | Inline autosave | Update one Supabase recovery draft and back it up locally. Archive only prompt versions with displayed highlights |
 | 18 | Manual task completion | Subtle shared satisfaction button, confirmation dialog, and identical practice in both demos |
 | 19 | Chat model context | Send only the message from the current turn and task context. Store the full conversation for the UI and research |
 | 20 | Consent | Use the Section 3.2 wording in an expandable section on the access-code page. Require one checkbox for study participation and recording |
@@ -287,6 +287,6 @@ Required acceptance tests:
 
 ### Handoff instructions for coding agent
 
-Use shared components and one study controller for all eight routes. Reuse the existing study tasks and feedback interfaces. Implement participant access by study code, server-authoritative timing, durable saves, condition-specific logs, the retry sequence in section 5, and secure Supabase access. Use the Supabase console and restricted scripts for researcher operations. Follow the confirmed protocol and ask the researcher about remaining decisions that affect it. Run the acceptance tests in section 11 plus tests for last-message selection, unsent chat drafts, no user message, expired or failed requests, chat streaming, and early demo exit. Verify the full flow in all eight assignments before recruitment.
+Use shared components and one study controller for all sixteen links. Reuse the existing study tasks and feedback interfaces. Implement participant access by study code, server-authoritative timing, durable saves, condition-specific logs, the retry sequence in section 5, and secure Supabase access. Use the Supabase console and restricted scripts for researcher operations. Follow the confirmed protocol and ask the researcher about remaining decisions that affect it. Run the acceptance tests in section 11 plus tests for last-message selection, unsent chat drafts, no user message, expired or failed requests, chat streaming, and early demo exit. Verify the full flow in all eight assignments before recruitment.
 
 The remaining protocol items need confirmation before production data collection.

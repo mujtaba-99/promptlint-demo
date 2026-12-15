@@ -43,9 +43,28 @@ export function mergeFindings(kept, fresh) {
   ;(fresh || []).forEach((item, i) => { if (!used.has(i)) merged.push(item) })
   return merged
 }
-// Preserve text even when model findings overlap.
+// Give each connected overlap one range and one stable set of findings.
 export function segmentsFor(prompt, findings) {
-  const anchored = findings.filter(f => Number.isInteger(f.start) && Number.isInteger(f.end) && f.start >= 0 && f.end <= prompt.length && f.end > f.start)
-  const cuts = [...new Set([0, prompt.length, ...anchored.flatMap(f => [f.start, f.end])])].sort((a, b) => a - b)
-  return cuts.slice(0, -1).map((start, i) => ({ start, text: prompt.slice(start, cuts[i + 1]), findings: anchored.filter(f => f.start <= start && f.end >= cuts[i + 1]) }))
+  const anchored = findings
+    .filter(f => Number.isInteger(f.start) && Number.isInteger(f.end) && f.start >= 0 && f.end <= prompt.length && f.end > f.start)
+    .sort((a, b) => a.start - b.start)
+  const groups = []
+  for (const finding of anchored) {
+    const last = groups.at(-1)
+    if (last && finding.start < last.end) {
+      last.end = Math.max(last.end, finding.end)
+      last.findings.push(finding)
+    } else {
+      groups.push({ start: finding.start, end: finding.end, findings: [finding] })
+    }
+  }
+  const parts = []
+  let cursor = 0
+  for (const group of groups) {
+    if (cursor < group.start) parts.push({ start: cursor, text: prompt.slice(cursor, group.start), findings: [] })
+    parts.push({ start: group.start, text: prompt.slice(group.start, group.end), findings: group.findings })
+    cursor = group.end
+  }
+  if (cursor < prompt.length) parts.push({ start: cursor, text: prompt.slice(cursor), findings: [] })
+  return parts
 }

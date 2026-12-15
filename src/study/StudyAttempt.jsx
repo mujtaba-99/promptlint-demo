@@ -5,7 +5,7 @@ import Workspace from '../Workspace.jsx'
 import BaselineChat from '../BaselineChat.jsx'
 import TaskScene from '../TaskScene.jsx'
 import { Button, Card } from '../components/ui/study-controls.jsx'
-import { clearLocal, getLocal, setLocal, studyFetch } from './transport.js'
+import { clearLocal, getLocal, setLocal, studyEventBatchSize, studyFetch } from './transport.js'
 import { saveText } from './StudySurvey.jsx'
 import { useStudyDraft } from './useStudyDraft.js'
 
@@ -14,6 +14,7 @@ export default function StudyAttempt({ state, command, update, path, tab, refres
   const attemptId = attempt?.id
   const practice = stage.kind === 'demo'
   const inline = stage.condition === 'A'
+  const conditionName = inline ? 'Inline' : 'Prompt Chat'
   const prefix = 'promptlint:study:' + state.id + ':' + stageIndex
   const remaining = useRemaining(attempt?.deadlineAt, state.serverTime)
   const active = Boolean(attempt && !attempt.finished && remaining > 0)
@@ -80,7 +81,7 @@ export default function StudyAttempt({ state, command, update, path, tab, refres
   return <>
     <Card className="study-stage">
       <div>
-        <h1>{practice ? 'Practice' : 'Task ' + stage.position + ' of 4'} · {inline ? 'Inline PromptLint' : 'Prompt Chat'}</h1>
+        <h1>{practice ? 'Practice for ' + conditionName : conditionName}</h1>
         {practice && <p>{inline ? 'Type your prompt, then hover over highlighted phrases to read feedback. Revise your prompt and practice submitting it when you are ready.'
           : 'Send your prompt to see feedback. Send your complete revised prompt each time. Your last sent message is the one you submit.'}
           {' '}Each study task has a ten-minute limit. You can finish sooner when you are satisfied.</p>}
@@ -92,7 +93,7 @@ export default function StudyAttempt({ state, command, update, path, tab, refres
         {!attempt?.finished && remaining === 0 && <p role="status">Time is up. Saving your work…</p>}
         {remaining > 0 && !attempt?.finished && <p className="study-save-status" role="status">{saveText(draft.status)}</p>}
       </div>}
-      {practice && attempt && <Button type="button" variant="outline" disabled={state.readOnly || finish.isPending}
+      {practice && attempt && <Button type="button" disabled={state.readOnly || finish.isPending}
         onClick={next}>{finish.isPending ? 'Saving…' : 'Next'}</Button>}
     </Card>
     {finish.error && <p className="banner error" role="alert">{finish.error.message}</p>}
@@ -147,7 +148,7 @@ function useEvents(command, prefix, attemptId, enabled) {
   commandRef.current = command
   const flush = useCallback(async () => {
     if (active.current || !enabled || !attemptId) return
-    const batch = (getLocal(key) || []).slice(0, 100)
+    const batch = (getLocal(key) || []).slice(0, studyEventBatchSize)
     if (!batch.length) return
     active.current = true
     try {
@@ -170,9 +171,9 @@ function useEvents(command, prefix, attemptId, enabled) {
     window.addEventListener('online', tick)
     return () => { window.clearInterval(timer); window.removeEventListener('online', tick); tick() }
   }, [enabled, flush, prefix])
-  return useCallback((type, metadata) => {
+  return useCallback((type, metadata, renderedPrompt) => {
     if (!attemptId || !enabled) return
-    const event = { id: crypto.randomUUID(), type, at: new Date().toISOString(), metadata }
+    const event = { id: crypto.randomUUID(), type, at: new Date().toISOString(), metadata, renderedPrompt }
     const events = [...(getLocal(key) || []), event]
     if (setLocal(key, events)) flush()
     else commandRef.current({ action: 'event', attemptId, events: [event] }).catch(() => {})

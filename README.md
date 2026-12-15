@@ -1,6 +1,6 @@
 # PromptLint study
 
-PromptLint compares two ways of giving AI feedback on a software requirements prompt. Inline PromptLint highlights issues as a participant writes. Prompt Chat gives feedback on the current message after the participant sends it. The research flow reuses both workspaces at `/study/1` through `/study/8`.
+PromptLint compares two ways of giving AI feedback on a software requirements prompt. Inline PromptLint highlights issues as a participant writes. Prompt Chat gives feedback on the current message after the participant sends it. Study links run from `/study/1` through `/study/16`. Links 9 through 16 repeat study orders 1 through 8 for a second group of participants.
 
 ## Run locally
 
@@ -13,7 +13,7 @@ PromptLint compares two ways of giving AI feedback on a software requirements pr
 npm run study -- provision P01 1
 ```
 
-The command prints the participant ID, study link, and access code once. Send these privately. The database stores a salted hash of the code. Assign order numbers manually using the [study protocol](study-protocol.json). To provision a complete set of eight test accounts, set `STUDY_ALLOW_PILOT_SEED=true` for a separate pilot project, then run `npm run study -- seed-pilot`.
+The command prints the participant ID, study link, and six-character access code. Send these privately. After applying migration `202612140003_direct_access_codes.sql`, Supabase stores new codes directly in the restricted `study_participants.access_code` column and continues to support existing hashed codes. Anyone with privileged access to that table can read the new codes. Keep participant-code SQL files private and out of version control. Assign order numbers manually using the [study protocol](study-protocol.json). To provision a complete set of eight test accounts, set `STUDY_ALLOW_PILOT_SEED=true` for a separate pilot project, then run `npm run study -- seed-pilot`.
 
 The original demo remains at `/` and `/baseline` for local testing. Set `STUDY_ONLY=true` on the participant deployment to close the public demo routes and use the assigned study links.
 
@@ -21,8 +21,10 @@ The original demo remains at `/` and `/baseline` for local testing. Set `STUDY_O
 
 - The access-code page records consent before practice or replay. Each condition starts with its own copy of the shopping-list practice scenario. The four experimental briefs come from `tasks.json`.
 - The server starts each experimental timer once and keeps the same deadline through reloads and disconnections. Manual completion shows a preview and requires confirmation. Timeouts use the latest eligible saved prompt or sent chat message. Expired attempts are finalized when the session next syncs.
-- Inline prompts have local backup and debounced saves. Chat archives the transcript, but the feedback model receives only the latest sent prompt and task context. Unsent composer text is saved for recovery and excluded from the final prompt.
+- Inline keeps one current draft per attempt for recovery and archives a prompt version for research only when its highlights appear. The final prompt is saved separately. Chat archives the transcript, and the feedback model receives only the latest sent prompt and task context. Unsent composer text is saved for recovery and excluded from the final prompt.
 - Feedback retries once automatically. Further retries require the participant to click Retry. The study collects two condition questionnaires and a final comparison.
+
+Questionnaire version `study-surveys-v2` uses an adapted six-item Raw NASA-TLX with visible 1–7 choices. The three satisfaction items are adapted from the [After-Scenario Questionnaire](https://doi.org/10.1080/10447319509526110), and the seven feedback items are specific to this study. The final survey offers Inline, No clear preference, and Prompt Chat. Earlier pilot responses keep their original formats. The condition results export identifies the workload scale used for each row.
 
 ## Replay and deployment
 
@@ -39,6 +41,8 @@ npm run study -- export data/study-export
 ```
 
 Revoking blocks access. Resetting allows a fresh session and preserves prior work under its abandoned session record. Exports contain CSV and JSON for task attempts, timing, drafts, model calls, questionnaires, events, incidents, and replay links. The evaluator export uses completed study sessions. The private mapping connects random submission IDs to attempts. Share only the `evaluator` folder with blinded raters. Review participant-written text for self-identification before sharing it.
+
+`study_inline_highlight_engagement` exports one row per rendered inline audit. It reports how many findings appeared, how many the participant opened by hovering, and how many hover events were logged, including repeats. It also lists the findings opened and the hover count for each. If one tooltip groups overlapping findings, one hover can open several findings. The `practice` column marks the practice runs. An opening records tooltip interaction and can occur while feedback details are still loading.
 
 ## Verification
 

@@ -1,6 +1,6 @@
 import { studyDb } from './db.js'
-import { assignmentFor, protocol, studyOrder } from './protocol.js'
-import { matchAccessCode, newToken, tokenHash, validParticipantCode, validUuid } from './access.js'
+import { assignmentFor, protocol, studyEntry } from './protocol.js'
+import { matchAccessCode, matchDirectAccessCode, newToken, tokenHash, validParticipantCode, validUuid } from './access.js'
 import { publicTask, tasks } from '../core.js'
 
 export const cookieName = 'promptlint_study'
@@ -34,7 +34,7 @@ export async function rpc(name, params) {
 }
 
 export function requestContext(request, value, tab) {
-  const order = studyOrder(value)?.order
+  const order = studyEntry(value)?.order
   if (!order) throw studyError(404, 'This study link is invalid.')
   if (!validUuid(tab)) throw studyError(400, 'Reload this page to reconnect.')
   return { order, tab, token: readStudyToken(request) }
@@ -62,8 +62,8 @@ export async function signIn(request, order, body) {
   const allowed = await Promise.all([rpc('study_check_login_limit', { p_bucket: tokenHash('code:' + participant), p_limit: 12 }),
     rpc('study_check_login_limit', { p_bucket: tokenHash('network:' + ip), p_limit: 80 })])
   if (!allowed.every(Boolean)) throw studyError(429, 'Too many sign-in attempts. Try again in ten minutes.')
-  const person = unwrap(await studyDb().from('study_participants').select('id,access_code_hash,status').eq('participant_code', participant).maybeSingle())
-  const match = await matchAccessCode(code, person?.access_code_hash)
+  const person = unwrap(await studyDb().from('study_participants').select('id,access_code,access_code_hash,status').eq('participant_code', participant).maybeSingle())
+  const match = person?.access_code ? matchDirectAccessCode(code, person.access_code) : await matchAccessCode(code, person?.access_code_hash)
   if (!match || person?.status !== 'enabled') throw studyError(...errors.login)
   const token = newToken()
   const assignment = assignmentFor(order)
@@ -72,7 +72,7 @@ export async function signIn(request, order, body) {
     return [stage.taskNumber, publicTask(task)]
   }))
   await rpc('study_login', {
-    p_participant: person.id, p_verified_hash: person.access_code_hash, p_order: order,
+    p_participant: person.id, p_verified_hash: person.access_code ?? person.access_code_hash, p_order: order,
     p_version: protocol.version, p_assignment: assignment,
     p_consent_version: protocol.consentVersion, p_token_hash: tokenHash(token),
   })

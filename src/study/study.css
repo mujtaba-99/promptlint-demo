@@ -17,16 +17,14 @@
 .study-consent .study-checkbox { padding: 0; border-color: #71917d; margin-top: 2px; }
 .study-checkbox[data-state='checked'] { background: var(--green); color: white; }
 .study-top, .study-stage { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.study-top { padding: 8px 0 14px; }
-.study-brand { font-weight: 700; }
-.study-top-actions { display: flex; gap: 4px; flex-wrap: wrap; }
+.study-top { justify-content: flex-end; padding: 8px 0 14px; }
 .study-stage { margin-bottom: 14px; }
 .study-stage > div:first-child { flex: 1; }
 .study-stage p { margin-top: 6px; }
 .study-stage-timing { text-align: right; flex-shrink: 0; }
 .study-stage-timing [role='timer'] { font-variant-numeric: tabular-nums; font-size: 24px; font-weight: 650; }
 .study-save-status { font-size: 13px; color: var(--muted); margin: 8px 0; }
-.study-confirm pre { max-height: min(36vh, 300px); overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; margin: 12px 0; padding: 12px; background: #eff3ec; border-radius: 8px; }
+.study-confirm pre { max-height: min(36vh, 300px); overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; margin: 12px 0; padding: 12px; background: #eff3ec; color: var(--ink); border-radius: 8px; }
 .study-questions { border: 0; padding: 0; display: grid; gap: 18px; margin: 20px 0; min-width: 0; }
 .study-choice { border: 0; border-bottom: 1px solid var(--line); padding: 8px 0 12px; min-width: 0; }
 .study-choice legend, .study-survey-text { font-weight: 600; }
@@ -35,6 +33,10 @@
 .study-options { flex-wrap: wrap; }
 .study-options label { display: flex; align-items: center; gap: 4px; cursor: pointer; min-height: 28px; }
 .study-options input { accent-color: var(--green); }
+.study-options--workload, .study-options--comparison { display: grid; }
+.study-options--workload { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.study-options--comparison { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.study-options--workload label, .study-options--comparison label { flex-direction: column; justify-content: flex-start; text-align: center; }
 .study-chat-error p { margin-bottom: 6px; }
 @media (max-width: 680px) {
   .study-stage { flex-wrap: wrap; }

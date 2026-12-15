@@ -1,7 +1,7 @@
 'use client'
 import { useMutation } from '@tanstack/react-query'
 import { Button, Card } from '../components/ui/study-controls.jsx'
-import { validatedAnswers } from '../lib/study/protocol.js'
+import { comparisonChoices, validatedAnswers } from '../lib/study/protocol.js'
 import { useStudyDraft } from './useStudyDraft.js'
 
 export default function StudySurvey({ state, command, update }) {
@@ -21,8 +21,7 @@ export default function StudySurvey({ state, command, update }) {
   }, onSuccess: update })
   const complete = Boolean(validatedAnswers(questions, draft.value, true))
   return <Card className="study-centered study-survey">
-    <h1>{stage.survey === 'final' ? 'Compare the two systems' : (stage.condition === 'A' ? 'Inline PromptLint' : 'Prompt Chat') + ' questionnaire'}</h1>
-    <p>{stage.survey === 'final' ? 'Allow about four minutes.' : 'Allow about three minutes.'} Take the time you need to answer.</p>
+    <h1>{stage.survey === 'final' ? 'Compare the two systems' : (stage.condition === 'A' ? 'Inline' : 'Prompt Chat') + ' questionnaire'}</h1>
     <form onSubmit={event => { event.preventDefault(); if (complete && !readOnly && !submit.isPending) submit.mutate() }}>
       <fieldset disabled={!draft.ready || readOnly || submit.isPending} className="study-questions study-replay-block">
         {questions.map(item => <SurveyItem key={item.id} item={item} value={draft.value[item.id]}
@@ -51,17 +50,30 @@ function SurveyItem({ item, value, onChange }) {
       {Array.from({ length: 21 }, (_, i) => {
         const score = i * 5
         const anchor = score === 0 ? (id === 'performance' ? 'Perfect' : 'Very low') : score === 100 ? (id === 'performance' ? 'Failure' : 'Very high') : ''
-        return <option key={score} value={score}>{score}{anchor ? ' · ' + anchor : ''}</option>
+        return <option key={score} value={score}>{score}{anchor ? ' (' + anchor + ')' : ''}</option>
       })}
     </select>
   </label>
-  return <fieldset className="study-choice study-sensitive"><legend>{text}</legend>
-    <div className="study-scale-labels">{type === 'comparison'
-      ? <><span>Strongly favor Inline</span><span>Both equally</span><span>Strongly favor Chat</span></>
-      : <><span>Strongly disagree</span><span>Strongly agree</span></>}</div>
-    <div className="study-options">{[1, 2, 3, 4, 5, 6, 7, ...(na ? ['na'] : [])].map(option =>
-      <label key={option}><input type="radio" name={id} checked={value === option} onChange={() => onChange(option)} />
-        <span>{option === 'na' ? (type === 'comparison' ? 'Unable to judge' : 'N/A') : option}</span></label>)}</div>
+  const workload = type === 'tlx_7'
+  const comparison = type === 'comparison_choice'
+  const options = comparison ? comparisonChoices : [1, 2, 3, 4, 5, 6, 7, ...(na ? ['na'] : [])].map(value => ({
+    value, label: value === 'na' ? (type === 'comparison' ? 'Unable to judge' : 'N/A') : value,
+  }))
+  const anchors = workload
+    ? (id === 'performance' ? ['Perfect', 'Failure'] : ['Very low', 'Very high'])
+    : type === 'comparison' ? ['Strongly favor Inline', 'Both equally', 'Strongly favor Chat']
+    : ['Strongly disagree', 'Strongly agree']
+  return <fieldset className="study-choice study-sensitive" aria-describedby={comparison ? undefined : 'anchors-' + id}>
+    <legend>{text}</legend>
+    {!comparison && <div className="study-scale-labels" id={'anchors-' + id}>
+      {anchors.map(anchor => <span key={anchor}>{anchor}</span>)}
+    </div>}
+    <div className={`study-options${comparison ? ' study-options--comparison' : workload ? ' study-options--workload' : ''}`}>
+      {options.map(option => <label key={option.value}>
+        <input type="radio" name={id} value={option.value} checked={value === option.value} onChange={() => onChange(option.value)} />
+        <span>{option.label}</span>
+      </label>)}
+    </div>
   </fieldset>
 }
 

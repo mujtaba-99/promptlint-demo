@@ -37,16 +37,37 @@ test.afterAll(async () => {
   await db?.close()
 })
 
+async function submitSurvey(page, heading) {
+  await expect(page.getByRole('heading', { name: heading })).toBeVisible()
+  await expect(page.getByText(/Allow about (three|four) minutes/)).toHaveCount(0)
+  const choices = await page.locator('fieldset.study-choice').all()
+  const final = heading === 'Compare the two systems'
+  expect(choices.length).toBe(final ? 7 : 16)
+  for (const field of choices) {
+    if (final) {
+      await expect(field.getByRole('radio')).toHaveCount(3)
+      await field.getByRole('radio', { name: 'No clear preference', exact: true }).check()
+    } else {
+      await field.getByRole('radio', { name: '4', exact: true }).check()
+    }
+  }
+  await page.getByRole('button', { name: 'Submit answers' }).click()
+}
+
 test('participant completes both modes and all study stages through the browser', async ({ page }) => {
   test.setTimeout(85000)
   expect((await page.request.get(base + '/')).status()).toBe(404)
   expect((await page.request.post(base + '/api/audit', { data: {} })).status()).toBe(404)
-  await page.goto(base + '/study/1')
+  expect((await page.request.get(base + '/study/16')).status()).toBe(200)
+  expect((await page.request.get(base + '/study/17')).status()).toBe(404)
+  await page.goto(base + '/study/9')
   await expect(page.getByRole('button', { name: 'Continue', exact: true })).toBeDisabled()
   await page.getByRole('button', { name: 'Study Information and Consent' }).click()
   await expect(page.getByText('Your prompts will be processed by external AI services.', { exact: false })).toBeVisible()
   await page.getByLabel('Participant ID').fill('BROWSER-1')
-  await page.getByLabel('Access code').fill('browser-code')
+  const accessCode = page.getByLabel('Access code')
+  await expect(accessCode).toHaveAttribute('type', 'text')
+  await accessCode.fill('browser-code')
   await page.getByRole('checkbox').check()
   await page.getByRole('button', { name: 'Continue', exact: true }).click()
 
@@ -61,18 +82,36 @@ test('participant completes both modes and all study stages through the browser'
     await page.getByRole('button', { name: 'Submit final prompt' }).click()
   }
   const inline = page.getByRole('textbox', { name: 'Implementation prompt' })
-  await expect(page.getByRole('heading', { name: 'Practice · Inline PromptLint' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Practice for Inline' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Leave study' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
+  await expect(page.getByText('PromptLint study', { exact: true })).toHaveCount(0)
   await expect(inline).toBeEditable()
   await inline.fill('Write a shopping list prompt.')
   await expect(page.locator('.lint-mark')).toHaveText('Write a')
   await finish({ cancel: true })
   await expect(page.getByText('Practice complete')).toBeVisible()
-  await page.getByRole('button', { name: 'Next', exact: true }).click()
+  const next = page.getByRole('button', { name: 'Next', exact: true })
+  await expect(next).toHaveClass(/\bprimary\b/)
+  await next.click()
 
   await expect(page.getByRole('heading', { name: 'Study room booking' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Inline', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /Task \d of 4/ })).toHaveCount(0)
   await expect(inline).toBeEditable()
   await inline.fill('Write a study room prompt.')
-  await expect.poll(async () => (await db.query("select count(*)::int n from study_prompt_versions where prompt='Write a study room prompt.'")).rows[0].n).toBe(1)
+  const mark = page.locator('.lint-mark')
+  await expect(mark).toHaveText('Write a study room')
+  await expect.poll(async () => (await db.query("select count(*)::int n from study_rendered_prompt_versions where prompt='Write a study room prompt.'")).rows[0].n).toBe(1)
+  const bounds = await mark.boundingBox()
+  const tooltip = page.getByRole('tooltip')
+  await page.mouse.move(bounds.x + 2, bounds.y + bounds.height / 2)
+  await expect(tooltip.getByText('Ambiguity', { exact: true })).toBeVisible()
+  await expect(tooltip.getByText('Incompleteness', { exact: true })).toBeVisible()
+  await page.mouse.move(bounds.x + bounds.width - 2, bounds.y + bounds.height / 2)
+  await expect(tooltip.getByText('Ambiguity', { exact: true })).toBeVisible()
+  await expect(tooltip.getByText('Incompleteness', { exact: true })).toBeVisible()
+  await expect.poll(async () => (await db.query("select highlights_opened, hover_events::integer from study_inline_highlight_engagement where stage=1")).rows[0]).toEqual({ highlights_opened: 2, hover_events: 1 })
   const firstDeadline = (await db.query('select deadline_at from study_attempts where stage=1')).rows[0].deadline_at
   await page.reload()
   await expect(inline).toHaveValue('Write a study room prompt.')
@@ -84,13 +123,10 @@ test('participant completes both modes and all study stages through the browser'
   await inline.fill('Write a library borrowing prompt.')
   await finish()
 
-  async function survey() {
-    for (const select of await page.locator('select.study-input').all()) await select.selectOption('50')
-    for (const field of await page.locator('fieldset.study-choice').all()) await field.getByRole('radio', { name: '4', exact: true }).check()
-    await page.getByRole('button', { name: 'Submit answers' }).click()
-  }
-  await expect(page.getByRole('heading', { name: 'Inline PromptLint questionnaire' })).toBeVisible()
-  await survey()
+  await expect(page.getByRole('heading', { name: 'Inline questionnaire' })).toBeVisible()
+  await expect(page.locator('select.study-input')).toHaveCount(0)
+  await expect(page.locator('.study-options--workload').first().getByRole('radio')).toHaveCount(7)
+  await submitSurvey(page, 'Inline questionnaire')
 
   const chat = page.getByRole('textbox', { name: 'Prompt message' })
   async function send(prompt) {
@@ -99,7 +135,7 @@ test('participant completes both modes and all study stages through the browser'
     await page.getByRole('button', { name: 'Send', exact: true }).click()
     await expect(page.getByText('No open decisions in this prompt.')).toBeVisible()
   }
-  await expect(page.getByRole('heading', { name: 'Practice · Prompt Chat' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Practice for Prompt Chat' })).toBeVisible()
   await expect(chat).toHaveValue('')
   await send('Write a shopping list application.')
   await page.getByRole('button', { name: 'Next', exact: true }).click()
@@ -109,6 +145,7 @@ test('participant completes both modes and all study stages through the browser'
   await chat.fill('This draft was never sent.')
   await page.getByRole('button', { name: "I'm satisfied with my prompt" }).click()
   await expect(page.getByLabel('Final prompt preview')).toHaveText('Write an event registration prompt.')
+  await expect(page.getByLabel('Final prompt preview')).toHaveCSS('color', 'rgb(37, 44, 40)')
   await expect(page.getByText('The draft in the message box will not be submitted.')).toBeVisible()
   await page.getByRole('button', { name: 'Submit final prompt' }).click()
 
@@ -119,9 +156,9 @@ test('participant completes both modes and all study stages through the browser'
   await db.exec("update study_attempts set deadline_at=clock_timestamp() where stage=6")
   await expect(page.getByRole('heading', { name: 'Prompt Chat questionnaire' })).toBeVisible({ timeout: 10000 })
   await expect(page.getByRole('dialog')).toBeHidden()
-  await survey()
-  await expect(page.getByRole('heading', { name: 'Compare the two systems' })).toBeVisible()
-  await survey()
+  await submitSurvey(page, 'Prompt Chat questionnaire')
+  await expect(page.getByLabel('What worked well and what did not work well when using Inline?')).toBeVisible()
+  await submitSurvey(page, 'Compare the two systems')
   await expect(page.getByRole('heading', { name: 'Study complete' })).toBeVisible()
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Study complete' })).toBeVisible()
@@ -138,7 +175,7 @@ const taskNames = { 4: 'Bill splitting', 5: 'Study room booking', 6: 'Library bo
 for (let order = 2; order <= 8; order++) {
   test('participant can complete assigned browser order ' + order, async ({ page }) => {
     test.setTimeout(60000)
-    await page.goto(base + '/study/' + order)
+    await page.goto(base + '/study/' + (order + 8))
     await page.getByLabel('Participant ID').fill('BROWSER-' + order)
     await page.getByLabel('Access code').fill('browser-code')
     await page.getByRole('checkbox').check()
@@ -146,11 +183,8 @@ for (let order = 2; order <= 8; order++) {
     const { stages } = assignmentFor(order)
     for (const stage of stages) {
       if (stage.kind === 'survey') {
-        await expect(page.getByRole('heading', { name: stage.survey === 'final' ? 'Compare the two systems'
-          : (stage.condition === 'A' ? 'Inline PromptLint' : 'Prompt Chat') + ' questionnaire' })).toBeVisible()
-        for (const select of await page.locator('select.study-input').all()) await select.selectOption('50')
-        for (const field of await page.locator('fieldset.study-choice').all()) await field.getByRole('radio', { name: '4', exact: true }).check()
-        await page.getByRole('button', { name: 'Submit answers' }).click()
+        await submitSurvey(page, stage.survey === 'final' ? 'Compare the two systems'
+          : (stage.condition === 'A' ? 'Inline' : 'Prompt Chat') + ' questionnaire')
         continue
       }
       const inline = stage.condition === 'A'

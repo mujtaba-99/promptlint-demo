@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider, useMutation, useQuery, useQueryClient
 import { Accordion, Button, Card, Checkbox, Input } from '../components/ui/study-controls.jsx'
 import StudyAttempt from './StudyAttempt.jsx'
 import StudySurvey from './StudySurvey.jsx'
-import { clearLocal, clearStudyCache, getLocal, setLocal, studyFetch } from './transport.js'
+import { clearLocal, clearStudyCache, getLocal, setLocal, studyEventBatchSize, studyFetch } from './transport.js'
 import { useStudyReplay } from './replay.js'
 
 export default function StudyApplication(props) {
@@ -14,13 +14,11 @@ export default function StudyApplication(props) {
   return <QueryClientProvider client={client}><StudyFlow {...props} /></QueryClientProvider>
 }
 
-function StudyFlow({ order, consent, consentVersion, replay }) {
+function StudyFlow({ link, consent, consentVersion, replay }) {
   const [tab, setTab] = useState(null)
-  const [withdrawn, setWithdrawn] = useState(false)
-  const [confirmExit, setConfirmExit] = useState(false)
   const client = useQueryClient()
-  const queryKey = ['study', order, tab]
-  const path = '/api/study/' + order
+  const queryKey = ['study', link, tab]
+  const path = '/api/study/' + link
   useEffect(() => {
     let id = crypto.randomUUID()
     try {
@@ -32,7 +30,7 @@ function StudyFlow({ order, consent, consentVersion, replay }) {
   }, [])
   const command = useCallback(async body => (await studyFetch(path, tab, body)).json(), [path, tab])
   const query = useQuery({
-    queryKey, enabled: Boolean(tab) && !withdrawn,
+    queryKey, enabled: Boolean(tab),
     queryFn: async ({ signal }) => {
       try { return await (await studyFetch(path, tab, undefined, signal)).json() }
       catch (error) { if (error.status === 401) return null; throw error }
@@ -43,22 +41,20 @@ function StudyFlow({ order, consent, consentVersion, replay }) {
   const state = query.data
   const update = useCallback(result => {
     if (!result?.id) return
-    client.setQueryData(['study', order, tab], previous => {
+    client.setQueryData(['study', link, tab], previous => {
       if (previous?.id === result.id && (previous.stageIndex > result.stageIndex ||
         (previous.stageIndex === result.stageIndex && Date.parse(previous.serverTime) > Date.parse(result.serverTime)))) return previous
       return result
     })
-  }, [client, order, tab])
+  }, [client, link, tab])
   const login = useMutation({ mutationFn: async body => {
     await client.cancelQueries({ queryKey })
     return command({ action: 'login', ...body, consentVersion })
   }, onSuccess: update })
-  const exit = useMutation({ mutationFn: action => command({ action }), onSuccess: (_result, action) => {
+  const exit = useMutation({ mutationFn: () => command({ action: 'logout' }), onSuccess: () => {
     clearStudyCache(state?.id)
     client.cancelQueries({ queryKey })
     client.setQueryData(queryKey, null)
-    setConfirmExit(false)
-    setWithdrawn(action === 'withdraw')
   } })
   const start = useMutation({ mutationFn: stage => command({ action: 'start', stage }), onSuccess: update })
   const startKey = useRef()
@@ -86,8 +82,8 @@ function StudyFlow({ order, consent, consentVersion, replay }) {
       const draft = getLocal(key + ':draft')
       const events = getLocal(key + ':events') || []
       if (savedAttempt && events.length) (async () => {
-        for (let offset = 0; offset < events.length; offset += 100) {
-          const batch = events.slice(offset, offset + 100)
+        for (let offset = 0; offset < events.length; offset += studyEventBatchSize) {
+          const batch = events.slice(offset, offset + studyEventBatchSize)
           await command({ action: 'event', attemptId: savedAttempt.id, events: batch })
           const sent = new Set(batch.map(event => event.id))
           const pending = (getLocal(key + ':events') || []).filter(event => !sent.has(event.id))
@@ -105,27 +101,14 @@ function StudyFlow({ order, consent, consentVersion, replay }) {
 
   return <main className="app-shell study-shell">
     {active && <header className="study-top">
-      <span className="study-brand">PromptLint study</span>
-      <div className="study-top-actions">
-        <Button type="button" variant="ghost" disabled={exit.isPending} onClick={() => exit.mutate('logout')}>Sign out</Button>
-        <Button type="button" variant="ghost" disabled={exit.isPending} onClick={() => setConfirmExit(true)}>Leave study</Button>
-      </div>
+      <Button type="button" variant="ghost" disabled={exit.isPending} onClick={() => exit.mutate()}>Sign out</Button>
     </header>}
-    {confirmExit && <Card className="study-centered">
-      <h1>Leave the study?</h1>
-      <p>This ends your participation. You can stop at any time without penalty.</p>
-      {exit.error && <p className="banner error" role="alert">{exit.error.message}</p>}
-      <div className="actions">
-        <Button type="button" variant="outline" disabled={exit.isPending} onClick={() => setConfirmExit(false)}>Stay in the study</Button>
-        <Button type="button" disabled={exit.isPending} onClick={() => exit.mutate('withdraw')}>Leave study</Button>
-      </div>
-    </Card>}
-    {exit.error && !confirmExit && <p className="banner error" role="alert">{exit.error.message}</p>}
-    {withdrawn || state?.status === 'withdrawn' ? <Card className="study-centered"><h1>You have left the study</h1><p>Thank you for your time.</p></Card>
+    {exit.error && <p className="banner error" role="alert">{exit.error.message}</p>}
+    {state?.status === 'withdrawn' ? <Card className="study-centered"><h1>You have left the study</h1><p>Thank you for your time.</p></Card>
       : state?.status === 'complete' ? <Card className="study-centered"><h1>Study complete</h1><p>Your responses have been saved. Thank you for taking part.</p>
-        <Button type="button" variant="outline" disabled={exit.isPending} onClick={() => exit.mutate('logout')}>Sign out</Button></Card>
+        <Button type="button" variant="outline" disabled={exit.isPending} onClick={() => exit.mutate()}>Sign out</Button></Card>
       : !state && query.isError && query.error.status === 403 ? <Card className="study-centered study-replay-block">
-        <h1>Check your study link</h1><p>{query.error.message}</p><Button type="button" variant="outline" onClick={() => exit.mutate('logout')}>Sign out</Button>
+        <h1>Check your study link</h1><p>{query.error.message}</p><Button type="button" variant="outline" onClick={() => exit.mutate()}>Sign out</Button>
       </Card>
       : !state && (query.isPending || !tab) ? <p className="loading" role="status">Loading the study…</p>
       : !state ? <StudyLogin consent={consent} login={login} error={query.error} />
@@ -153,7 +136,7 @@ function StudyLogin({ consent, login, error }) {
     <p>Enter the participant ID and access code you received.</p>
     <form className="study-form" onSubmit={submit}>
       <label>Participant ID<Input name="participant" maxLength={40} autoComplete="off" required /></label>
-      <label>Access code<Input name="accessCode" type="password" maxLength={128} autoComplete="off" required /></label>
+      <label>Access code<Input name="accessCode" type="text" maxLength={128} autoComplete="off" spellCheck={false} autoCapitalize="none" required /></label>
       <Accordion title={consent.title}>{consent.paragraphs.map(text => <p key={text}>{text}</p>)}</Accordion>
       <div className="study-consent"><Checkbox id="study-consent" checked={accepted} onCheckedChange={value => setAccepted(value === true)} />
         <label htmlFor="study-consent">{consent.checkbox}</label></div>

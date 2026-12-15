@@ -78,7 +78,9 @@ export async function POST(request, { params }) {
         const at = typeof event.at === 'string' && Number.isFinite(Date.parse(event.at)) ? new Date(event.at).toISOString() : null
         const ids = typeof event.metadata?.findingIds === 'string' && /^[\d,]{1,40}$/.test(event.metadata.findingIds) ? event.metadata.findingIds : undefined
         const requestId = validUuid(event.metadata?.requestId) ? event.metadata.requestId : undefined
-        return { id: event.id, type: event.type, at, metadata: { findingIds: ids, requestId } }
+        const renderedPrompt = event.type === 'audit_rendered' && requestId &&
+          typeof event.renderedPrompt === 'string' && event.renderedPrompt.length <= 20000 ? event.renderedPrompt : undefined
+        return { id: event.id, type: event.type, at, metadata: { findingIds: ids, requestId }, renderedPrompt }
       })
       return json(await command(context, action, { attemptId: body.attemptId ? attemptFrom(body) : null, events }))
     }

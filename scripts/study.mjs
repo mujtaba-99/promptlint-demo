@@ -2,8 +2,8 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { randomInt, randomUUID } from 'node:crypto'
 import { resolve, join } from 'node:path'
 import { studyDb } from '../src/lib/study/db.js'
-import { hashAccessCode, newAccessCode, validParticipantCode } from '../src/lib/study/access.js'
-import { studyOrder } from '../src/lib/study/protocol.js'
+import { newAccessCode, validParticipantCode } from '../src/lib/study/access.js'
+import { studyEntry, studyOrder } from '../src/lib/study/protocol.js'
 
 const [action, arg, extra] = process.argv.slice(2)
 const usage = 'Commands: provision P01 1, seed-pilot, reset P01, revoke P01, export PATH'
@@ -18,9 +18,11 @@ async function provision(code, value) {
   const order = studyOrder(value)?.order
   if (!order || !validParticipantCode(code)) throw new Error('Provide a valid participant code and an order from 1 to 8.')
   const accessCode = newAccessCode()
-  result(await db.from('study_participants').insert({ participant_code: code, access_code_hash: await hashAccessCode(accessCode), assigned_order: order }))
+  result(await db.from('study_participants').insert({ participant_code: code, access_code: accessCode, assigned_order: order }))
   const base = process.env.STUDY_BASE_URL || 'http://localhost:3000'
-  process.stdout.write(code + ' ' + new URL('/study/' + order, base) + ' ' + accessCode + '\n')
+  const preferredLink = /^\d{1,2}$/.test(code) ? studyEntry(Number(code)) : undefined
+  const link = preferredLink?.order === order ? preferredLink.link : order
+  process.stdout.write(code + ' ' + new URL('/study/' + link, base) + ' ' + accessCode + '\n')
 }
 
 async function readAll(table, column, select = '*') {
@@ -59,14 +61,18 @@ async function exportStudy(directory) {
   await mkdir(evaluator, { recursive: true, mode: 0o700 })
   const researchTables = {
     study_sessions: 'id', study_consent_records: 'session_id', study_attempts: 'id',
-    study_trial_metrics: 'attempt_id', study_prompt_versions: 'attempt_id',
+    study_trial_metrics: 'attempt_id', study_rendered_prompt_versions: 'attempt_id',
+    study_inline_highlight_engagement: 'request_id',
     study_chat_drafts: 'attempt_id', study_chat_messages: 'id', study_model_requests: 'id',
     study_surveys: 'session_id', study_post_condition_results: 'session_id',
     study_events: 'id', study_replay_links: 'session_id', study_incidents: 'id',
   }
   const tables = {}
   for (const [table, col] of Object.entries(researchTables)) {
-    const rows = await readAll(table, col)
+    const columns = table === 'study_model_requests'
+      ? 'id,attempt_id,retry_of,kind,model,reasoning,prompt_revision,chat_message_id,requested_at,first_response_at,finished_at,status,provider_response_id,response,error'
+      : '*'
+    const rows = await readAll(table, col, columns)
     tables[table] = rows
     await Promise.all([
       writeFile(join(raw, table + '.json'), JSON.stringify(rows, null, 2), { mode: 0o600 }),
