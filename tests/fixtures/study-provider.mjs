@@ -12,7 +12,7 @@ globalThis.fetch = async (resource, options) => {
   const first = { firstWord: 1, wordCount: 2, type: 'incompleteness' }
   const overlapping = { firstWord: 2, wordCount: 3, type: 'ambiguity' }
   const result = input.targets ? { details: input.targets.map(({ id }) => ({ id, topic: 'User actions', question: 'What actions should users be able to take?' })) }
-    : { findings: input.userPrompt === 'Write a study room prompt.' ? [first, overlapping] : [first] }
+    : { findings: input.userPrompt === 'Write a study room prompt.' ? [first, overlapping] : input.userPrompt.endsWith('Review the rule.') ? [] : [first] }
   return Response.json({ status: 'completed', id: 'test-inline', output: [{ content: [{ type: 'output_text', text: JSON.stringify(result) }] }] })
 }
 

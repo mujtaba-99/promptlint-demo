@@ -1,6 +1,6 @@
 # PromptLint study
 
-PromptLint compares two ways of giving AI feedback on a software requirements prompt. Inline PromptLint highlights issues as a participant writes. Prompt Chat gives feedback on the current message after the participant sends it. Study links run from `/study/1` through `/study/16`. Links 9 through 16 repeat study orders 1 through 8 for a second group of participants.
+PromptLint compares two ways of giving AI feedback on a software requirements prompt. Inline Feedback highlights issues as a participant writes. Chat Feedback gives feedback on the current message after the participant sends it. Study links run from `/study/1` through `/study/16`. Links 9 through 16 repeat study orders 1 through 8 for a second group of participants.
 
 ## Run locally
 
@@ -24,7 +24,7 @@ The original demo remains at `/` and `/baseline` for local testing. Set `STUDY_O
 - Inline keeps one current draft per attempt for recovery and archives a prompt version for research only when its highlights appear. The final prompt is saved separately. Chat archives the transcript, and the feedback model receives only the latest sent prompt and task context. Unsent composer text is saved for recovery and excluded from the final prompt.
 - Feedback retries once automatically. Further retries require the participant to click Retry. The study collects two condition questionnaires and a final comparison.
 
-Questionnaire version `study-surveys-v2` uses an adapted six-item Raw NASA-TLX with visible 1–7 choices. The three satisfaction items are adapted from the [After-Scenario Questionnaire](https://doi.org/10.1080/10447319509526110), and the seven feedback items are specific to this study. The final survey offers Inline, No clear preference, and Prompt Chat. Earlier pilot responses keep their original formats. The condition results export identifies the workload scale used for each row.
+Questionnaire versions `study-surveys-v2` and `study-surveys-v3` use an adapted six-item Raw NASA-TLX with visible 1–7 choices. The three satisfaction items are adapted from the [After-Scenario Questionnaire](https://doi.org/10.1080/10447319509526110), and the seven feedback items are specific to this study. The final survey offers Inline Feedback, No clear preference, and Chat Feedback. Earlier pilot responses keep their original formats. The condition results export identifies the workload scale used for each row.
 
 ## Replay and deployment
 

@@ -20,13 +20,7 @@ function StudyFlow({ link, consent, consentVersion, replay }) {
   const queryKey = ['study', link, tab]
   const path = '/api/study/' + link
   useEffect(() => {
-    let id = crypto.randomUUID()
-    try {
-      const key = 'promptlint:study-tab'
-      if (performance.getEntriesByType('navigation')[0]?.type === 'reload') id = sessionStorage.getItem(key) || id
-      sessionStorage.setItem(key, id)
-    } catch { /* The server lease still protects against concurrent writes. */ }
-    setTab(id)
+    setTab(crypto.randomUUID())
   }, [])
   const command = useCallback(async body => (await studyFetch(path, tab, body)).json(), [path, tab])
   const query = useQuery({
@@ -64,18 +58,18 @@ function StudyFlow({ link, consent, consentVersion, replay }) {
   const attemptId = state?.attempt?.id
 
   useEffect(() => {
-    if (!active || state.readOnly || !['demo', 'task'].includes(stage?.kind) || attemptId) return
+    if (!active || !['demo', 'task'].includes(stage?.kind) || attemptId) return
     const key = state.id + ':' + stageIndex
     if (startKey.current === key) return
     startKey.current = key
     start.mutate(stageIndex)
-  }, [active, attemptId, stage?.kind, stageIndex, state?.id, state?.readOnly])
+  }, [active, attemptId, stage?.kind, stageIndex, state?.id])
   useEffect(() => {
     if (!state && query.isSuccess) startKey.current = undefined
     if (state?.status === 'complete') clearStudyCache(state.id)
   }, [state, query.isSuccess])
   useEffect(() => {
-    if (!active || state.readOnly) return
+    if (!active) return
     for (let i = 0; i < stageIndex; i++) {
       const key = 'promptlint:study:' + state.id + ':' + i
       const savedAttempt = getLocal(key + ':attempt')
@@ -96,8 +90,8 @@ function StudyFlow({ link, consent, consentVersion, replay }) {
         .then(() => clearLocal(key + ':draft'))
         .catch(() => {})
     }
-  }, [active, state?.readOnly, state?.id, stageIndex, command])
-  useStudyReplay(active && !state.readOnly && Boolean(tab), state, replay, command)
+  }, [active, state?.id, stageIndex, command])
+  useStudyReplay(active && Boolean(tab), state, replay, command)
 
   return <main className="app-shell study-shell">
     {active && <header className="study-top">
@@ -114,7 +108,6 @@ function StudyFlow({ link, consent, consentVersion, replay }) {
       : !state ? <StudyLogin consent={consent} login={login} error={query.error} />
       : <>
         {query.isError && <p className="banner error" role="status">Connection interrupted. The task timer continues.</p>}
-        {state.readOnly && <p className="banner" role="status">This study is open in another tab or device. Close that page to continue here.</p>}
         {stage?.kind === 'survey'
           ? <StudySurvey key={state.id + ':' + stageIndex} state={state} command={command} update={update} />
           : <StudyAttempt key={state.id + ':' + stageIndex} state={state} command={command} update={update}

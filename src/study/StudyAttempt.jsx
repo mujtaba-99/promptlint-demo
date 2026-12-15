@@ -6,7 +6,7 @@ import BaselineChat from '../BaselineChat.jsx'
 import TaskScene from '../TaskScene.jsx'
 import { Button, Card } from '../components/ui/study-controls.jsx'
 import { clearLocal, getLocal, setLocal, studyEventBatchSize, studyFetch } from './transport.js'
-import { saveText } from './StudySurvey.jsx'
+import { studyConditionLabels } from '../lib/study/protocol.js'
 import { useStudyDraft } from './useStudyDraft.js'
 
 export default function StudyAttempt({ state, command, update, path, tab, refresh, starting, startError, retryStart }) {
@@ -14,11 +14,12 @@ export default function StudyAttempt({ state, command, update, path, tab, refres
   const attemptId = attempt?.id
   const practice = stage.kind === 'demo'
   const inline = stage.condition === 'A'
-  const conditionName = inline ? 'Inline' : 'Prompt Chat'
+  const conditionName = studyConditionLabels[stage.condition]
+  const taskNumber = stage.position - (stage.block - 1) * 2
   const prefix = 'promptlint:study:' + state.id + ':' + stageIndex
   const remaining = useRemaining(attempt?.deadlineAt, state.serverTime)
   const active = Boolean(attempt && !attempt.finished && remaining > 0)
-  const frozen = !active || state.readOnly
+  const frozen = !active
   const commandRef = useRef(command)
   commandRef.current = command
   const incident = useCallback(kind => {
@@ -44,7 +45,7 @@ export default function StudyAttempt({ state, command, update, path, tab, refres
     if (inline && cached?.revision > attempt.revision) incident('offline_draft_recovery')
   }, [attempt?.id, attempt?.revision, attempt?.finished, frozen, remaining, prefix, inline, incident])
 
-  const log = useEvents(command, prefix, attempt?.id, !state.readOnly)
+  const log = useEvents(command, prefix, attempt?.id)
   const draft = useStudyDraft({
     key: prefix + ':draft',
     serverValue: inline ? attempt?.prompt || '' : attempt?.draft || '',
@@ -54,9 +55,11 @@ export default function StudyAttempt({ state, command, update, path, tab, refres
     save: async ({ value, revision }) => {
       const saved = await command({ action: 'save', stage: stageIndex, attemptId: attempt.id, text: value, revision })
       update(saved)
-      return saved.stageIndex === stageIndex && !saved.attempt?.finished &&
-        (inline ? saved.attempt?.revision : saved.attempt?.draftRevision) === revision &&
-        (inline ? saved.attempt?.prompt : saved.attempt?.draft) === value
+      if (saved.stageIndex !== stageIndex || saved.attempt?.finished) return false
+      return {
+        revision: inline ? saved.attempt.revision : saved.attempt.draftRevision,
+        value: inline ? saved.attempt.prompt : saved.attempt.draft,
+      }
     },
   })
 
@@ -81,24 +84,22 @@ export default function StudyAttempt({ state, command, update, path, tab, refres
   return <>
     <Card className="study-stage">
       <div>
-        <h1>{practice ? 'Practice for ' + conditionName : conditionName}</h1>
+        <h1>{practice ? 'Practice for ' + conditionName : conditionName + ' Task ' + taskNumber}</h1>
         {practice && <p>{inline ? 'Type your prompt, then hover over highlighted phrases to read feedback. Revise your prompt and practice submitting it when you are ready.'
           : 'Send your prompt to see feedback. Send your complete revised prompt each time. Your last sent message is the one you submit.'}
-          {' '}Each study task has a ten-minute limit. You can finish sooner when you are satisfied.</p>}
-        {!practice && !inline && <p>Send a complete prompt each time. Your last sent message will be submitted.</p>}
+          {' '}This is a practice demo. The next task is part of the study.</p>}
       </div>
       {remaining !== null && <div className="study-stage-timing">
         {attempt?.finished ? <p role="status">Practice complete</p> :
           <span role="timer" aria-label="Time remaining">{formatTime(remaining)}</span>}
-        {!attempt?.finished && remaining === 0 && <p role="status">Time is up. Saving your work…</p>}
-        {remaining > 0 && !attempt?.finished && <p className="study-save-status" role="status">{saveText(draft.status)}</p>}
+        {!attempt?.finished && remaining === 0 && <p role="status">Time is up.</p>}
       </div>}
-      {practice && attempt && <Button type="button" disabled={state.readOnly || finish.isPending}
-        onClick={next}>{finish.isPending ? 'Saving…' : 'Next'}</Button>}
+      {practice && attempt && <Button type="button" disabled={finish.isPending}
+        onClick={next}>{finish.isPending ? 'Opening the next task…' : 'Next'}</Button>}
     </Card>
     {finish.error && <p className="banner error" role="alert">{finish.error.message}</p>}
     <div className="workspace-grid study-workspace">
-      <TaskScene task={task} />
+      <TaskScene task={task} restrictCopy />
       {!attempt ? <Card>
         {startError ? <><p role="alert">{startError.message}</p><Button type="button" variant="outline" onClick={retryStart}>Retry</Button></>
           : <p role="status">{starting ? 'Opening your task…' : 'Preparing your task…'}</p>}
@@ -141,13 +142,13 @@ async function sendIncidents(command, prefix) {
   }
 }
 
-function useEvents(command, prefix, attemptId, enabled) {
+function useEvents(command, prefix, attemptId) {
   const key = prefix + ':events'
   const active = useRef(false)
   const commandRef = useRef(command)
   commandRef.current = command
   const flush = useCallback(async () => {
-    if (active.current || !enabled || !attemptId) return
+    if (active.current || !attemptId) return
     const batch = (getLocal(key) || []).slice(0, studyEventBatchSize)
     if (!batch.length) return
     active.current = true
@@ -159,9 +160,8 @@ function useEvents(command, prefix, attemptId, enabled) {
       else clearLocal(key)
     } catch { /* Retain events for the next reconnect. */ }
     finally { active.current = false }
-  }, [attemptId, enabled, key])
+  }, [attemptId, key])
   useEffect(() => {
-    if (!enabled) return
     const tick = () => {
       flush()
       sendIncidents(commandRef.current, prefix).catch(() => {})
@@ -170,13 +170,13 @@ function useEvents(command, prefix, attemptId, enabled) {
     const timer = window.setInterval(tick, 3000)
     window.addEventListener('online', tick)
     return () => { window.clearInterval(timer); window.removeEventListener('online', tick); tick() }
-  }, [enabled, flush, prefix])
+  }, [flush, prefix])
   return useCallback((type, metadata, renderedPrompt) => {
-    if (!attemptId || !enabled) return
+    if (!attemptId) return
     const event = { id: crypto.randomUUID(), type, at: new Date().toISOString(), metadata, renderedPrompt }
     const events = [...(getLocal(key) || []), event]
     if (setLocal(key, events)) flush()
     else commandRef.current({ action: 'event', attemptId, events: [event] }).catch(() => {})
-  }, [attemptId, enabled, flush, key])
+  }, [attemptId, flush, key])
 }
 

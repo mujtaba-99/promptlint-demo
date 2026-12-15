@@ -32,6 +32,7 @@ export default function Workspace({ storageKey, task, condition, mode, onBusy, s
   const hoverSeen = useRef(null)
   const studyRef = useRef(study)
   const auditFailure = useRef(null)
+  const carriedHighlights = useRef(null)
   studyRef.current = study
   useEffect(() => {
     if (studyRef.current) {
@@ -64,8 +65,9 @@ export default function Workspace({ storageKey, task, condition, mode, onBusy, s
   const frozen = Boolean(study?.frozen)
   const currentAudit = [...draft.audits].reverse().find(item => item.prompt === shownPrompt && item.revision === auditRevision
     && (!study || item.version === promptVersion)) || null
-  const baseAudit = !study && (currentAudit || [...draft.audits].reverse().find(item => typeof item.prompt === 'string' && (!staged || item.revision === auditRevision)))
-  const liveFindings = currentAudit ? currentAudit.findings : baseAudit ? rebaseFindings(baseAudit.prompt, shownPrompt, baseAudit.findings) : []
+  const baseAudit = currentAudit || [...draft.audits].reverse().find(item => typeof item.prompt === 'string' && item.revision === auditRevision)
+  const carried = carriedHighlights.current?.audit === baseAudit ? carriedHighlights.current : null
+  const liveFindings = baseAudit ? rebaseFindings(carried?.prompt ?? baseAudit.prompt, shownPrompt, carried?.findings ?? baseAudit.findings) : []
   const findings = underlined(shownPrompt, liveFindings)
   function clearHover() {
     hoverSeen.current = null
@@ -79,12 +81,13 @@ export default function Workspace({ storageKey, task, condition, mode, onBusy, s
     setError('')
     const at = new Date().toISOString()
     const session = studyRef.current
-    const entry = session?.draft.latest.current
+    let entry = session?.draft.latest.current
     setDraft(d => ({ ...d, events: [...d.events, { type: 'auditPress', at, source }].slice(-2000) }))
     const request = { prompt, taskNumber: task.number, mode, ...(staged ? { stage: 'highlights' } : {}) }
     const feedback = session
-      ? session.draft.persist(entry).then(async () => {
+      ? session.draft.persist(entry).then(async saved => {
         ctrl.signal.throwIfAborted()
+        entry = saved
         const response = await session.feedback({ kind: 'highlights', revision: entry.revision, retryOf }, ctrl.signal)
         return response.json()
       })
@@ -129,22 +132,22 @@ export default function Workspace({ storageKey, task, condition, mode, onBusy, s
   }, [currentAudit, frozen])
   const detailFailure = useRef(null)
   useEffect(() => {
-    if (!ready || !staged || frozen || !currentAudit?.findings.length) return
+    if (!ready || !staged || frozen || !baseAudit?.findings.length) return
     const ctrl = new AbortController()
     const session = studyRef.current
-    const saved = detailRetry === 0 && session?.attempt.audits?.find(row => row.kind === 'details' && row.revision === currentAudit.version)
-    const retryOf = detailFailure.current?.audit === currentAudit ? detailFailure.current.requestId : undefined
+    const saved = detailRetry === 0 && session?.attempt.audits?.find(row => row.kind === 'details' && row.revision === baseAudit.version)
+    const retryOf = detailFailure.current?.audit === baseAudit ? detailFailure.current.requestId : undefined
     const feedback = saved ? Promise.resolve(saved.response) : session
-      ? session.feedback({ kind: 'details', revision: currentAudit.version, retryOf }, ctrl.signal).then(response => response.json())
+      ? session.feedback({ kind: 'details', revision: baseAudit.version, retryOf }, ctrl.signal).then(response => response.json())
       : post('/api/audit', {
-      stage: 'details', prompt: currentAudit.prompt, taskNumber: task.number, mode,
-      findings: currentAudit.findings.map(({ id, type, start, end }) => ({ id, type, start, end })),
+      stage: 'details', prompt: baseAudit.prompt, taskNumber: task.number, mode,
+      findings: baseAudit.findings.map(({ id, type, start, end }) => ({ id, type, start, end })),
     }, ctrl.signal)
     feedback
       .then(result => {
         if (ctrl.signal.aborted) return
         detailFailure.current = null
-        setDetailBatch({ audit: currentAudit, details: result.details })
+        setDetailBatch({ audit: baseAudit, details: result.details })
         const completed = {
           type: 'highlightDetails', at: new Date().toISOString(), findings: result.details,
           model: result.model, responseId: result.responseId,
@@ -153,12 +156,12 @@ export default function Workspace({ storageKey, task, condition, mode, onBusy, s
       })
       .catch(error => {
         if (!ctrl.signal.aborted) {
-          detailFailure.current = { audit: currentAudit, requestId: error.requestId }
-          setDetailBatch({ audit: currentAudit, error: error.message })
+          detailFailure.current = { audit: baseAudit, requestId: error.requestId }
+          setDetailBatch({ audit: baseAudit, error: error.message })
         }
       })
     return () => ctrl.abort()
-  }, [ready, staged, currentAudit, mode, task.number, detailRetry, frozen])
+  }, [ready, staged, baseAudit, mode, task.number, detailRetry, frozen])
   function event(type, extra = {}) { return { type, at: new Date().toISOString(), ...extra } }
   function log(type, extra) { setDraft(d => ({ ...d, events: [...d.events, event(type, extra)].slice(-2000) })) }
   const submitted = Boolean(draft.submittedPrompt) && draft.submittedPrompt === draft.prompt
@@ -176,8 +179,10 @@ export default function Workspace({ storageKey, task, condition, mode, onBusy, s
     finally { setSubmitting(false); onBusy(false); setConfirming(false) }
   }
   function edit(value) {
-    if (study) study.draft.change(value)
-    else setDraft(d => ({ ...d, prompt: value, firstEditAt: d.firstEditAt || new Date().toISOString() }))
+    if (study) {
+      carriedHighlights.current = { audit: baseAudit, prompt: value, findings: rebaseFindings(shownPrompt, value, findings) }
+      study.draft.change(value)
+    } else setDraft(d => ({ ...d, prompt: value, firstEditAt: d.firstEditAt || new Date().toISOString() }))
     auditFailure.current = null
     clearHover()
     setError('')
@@ -201,7 +206,7 @@ export default function Workspace({ storageKey, task, condition, mode, onBusy, s
     const key = group.map(item => item.id).join(',')
     if (hoverSeen.current !== key) {
       hoverSeen.current = key
-      if (study) study.log('feedback_opened', { findingIds: key, requestId: currentAudit?.requestId })
+      if (study) study.log('feedback_opened', { findingIds: key, requestId: baseAudit?.requestId })
       else log('highlightHover', { findingId: key })
     }
     const rect = Array.from(mark.getClientRects()).find(part => event.clientY >= part.top && event.clientY <= part.bottom)
@@ -216,7 +221,7 @@ export default function Workspace({ storageKey, task, condition, mode, onBusy, s
     setHover(prev => prev?.key === key ? prev : { key, findings: group, left, top: above ? rect.top - 14 : below, above, arrow })
   }
   const parts = segmentsFor(shownPrompt, findings)
-  const currentDetails = detailBatch?.audit === currentAudit ? detailBatch : null
+  const currentDetails = detailBatch?.audit === baseAudit ? detailBatch : null
   const tooltipFindings = staged
     ? hover?.findings.map(finding => {
       const detail = currentDetails?.details?.find(item => item.id === finding.id)

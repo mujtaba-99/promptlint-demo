@@ -1,7 +1,7 @@
 {
-  "version": "study-v2",
+  "version": "study-v3",
   "consentVersion": "study-consent-v1",
-  "questionnaireVersion": "study-surveys-v2",
+  "questionnaireVersion": "study-surveys-v3",
   "taskDurationSeconds": 600,
   "demoDurationSeconds": 300,
   "tasks": {
@@ -290,13 +290,13 @@
       },
       {
         "id": "O2",
-        "text": "What worked well and what did not work well when using Inline?",
+        "text": "What worked well and what did not work well when using Inline Feedback?",
         "type": "text",
         "optional": true
       },
       {
         "id": "O3",
-        "text": "What worked well and what did not work well when using Prompt Chat?",
+        "text": "What worked well and what did not work well when using Chat Feedback?",
         "type": "text",
         "optional": true
       }

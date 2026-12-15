@@ -1,18 +1,19 @@
 'use client'
 import { useMutation } from '@tanstack/react-query'
 import { Button, Card } from '../components/ui/study-controls.jsx'
-import { comparisonChoices, validatedAnswers } from '../lib/study/protocol.js'
+import { comparisonChoices, studyConditionLabels, validatedAnswers } from '../lib/study/protocol.js'
 import { useStudyDraft } from './useStudyDraft.js'
 
 export default function StudySurvey({ state, command, update }) {
-  const { stage, stageIndex, questions, survey, readOnly } = state
+  const { stage, stageIndex, questions, survey } = state
   const draft = useStudyDraft({
     key: 'promptlint:study:' + state.id + ':survey:' + stageIndex,
-    serverValue: survey?.answers || {}, serverRevision: survey?.revision || 0, enabled: !readOnly,
+    serverValue: survey?.answers || {}, serverRevision: survey?.revision || 0, enabled: true,
     save: async ({ value, revision }) => {
       const saved = await command({ action: 'survey_save', stage: stageIndex, answers: value, revision })
       update(saved)
-      return saved.stageIndex === stageIndex && saved.survey?.revision >= revision
+      return saved.stageIndex === stageIndex && saved.survey
+        ? { revision: saved.survey.revision, value: saved.survey.answers } : false
     },
   })
   const submit = useMutation({ mutationFn: async () => {
@@ -21,23 +22,18 @@ export default function StudySurvey({ state, command, update }) {
   }, onSuccess: update })
   const complete = Boolean(validatedAnswers(questions, draft.value, true))
   return <Card className="study-centered study-survey">
-    <h1>{stage.survey === 'final' ? 'Compare the two systems' : (stage.condition === 'A' ? 'Inline' : 'Prompt Chat') + ' questionnaire'}</h1>
-    <form onSubmit={event => { event.preventDefault(); if (complete && !readOnly && !submit.isPending) submit.mutate() }}>
-      <fieldset disabled={!draft.ready || readOnly || submit.isPending} className="study-questions study-replay-block">
+    <h1>{stage.survey === 'final' ? 'Compare the two systems' : studyConditionLabels[stage.condition] + ' questionnaire'}</h1>
+    <form onSubmit={event => { event.preventDefault(); if (complete && !submit.isPending) submit.mutate() }}>
+      <fieldset disabled={!draft.ready || submit.isPending} className="study-questions study-replay-block">
         {questions.map(item => <SurveyItem key={item.id} item={item} value={draft.value[item.id]}
           onChange={value => draft.change({ ...draft.latest.current.value, [item.id]: value })} />)}
       </fieldset>
-      <p className="study-save-status" role="status">{saveText(draft.status)}</p>
       {submit.error && <p className="banner error" role="alert">{submit.error.message}</p>}
-      <Button type="submit" disabled={!draft.ready || !complete || readOnly || submit.isPending}>
-        {submit.isPending ? 'Saving answers…' : 'Submit answers'}
+      <Button type="submit" disabled={!draft.ready || !complete || submit.isPending}>
+        {submit.isPending ? 'Submitting answers…' : 'Submit answers'}
       </Button>
     </form>
   </Card>
-}
-
-export function saveText(status) {
-  return { pending: 'Changes waiting to save', saving: 'Saving…', saved: 'Saved', error: 'Save failed. Your changes are kept in this browser.', offline: 'Offline. Your changes are kept in this browser.' }[status]
 }
 
 function SurveyItem({ item, value, onChange }) {

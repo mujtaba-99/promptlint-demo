@@ -3,10 +3,11 @@ import protocol from '../../../study-protocol.json' with { type: 'json' }
 export { protocol }
 
 export const studyLinkCount = 2 * protocol.orders.length
+export const studyConditionLabels = { A: 'Inline Feedback', B: 'Chat Feedback' }
 export const comparisonChoices = [
-  { value: 'inline', label: 'Inline' },
+  { value: 'inline', label: studyConditionLabels.A },
   { value: 'no_clear_preference', label: 'No clear preference' },
-  { value: 'chat', label: 'Prompt Chat' },
+  { value: 'chat', label: studyConditionLabels.B },
 ]
 
 export function studyOrder(value) {

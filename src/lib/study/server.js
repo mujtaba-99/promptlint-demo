@@ -10,7 +10,6 @@ const errors = {
   withdrawn: [403, 'This study session has ended.'],
   order: [403, 'Use the study link assigned to you.'],
   closed: [409, 'This stage has ended.'],
-  lease: [409, 'This session is open in another tab or device.'],
   attempt: [409, 'This task is no longer active.'],
   condition: [409, 'This feedback mode is unavailable for the current task.'],
   revision: [409, 'A more recent draft has already been saved.'],

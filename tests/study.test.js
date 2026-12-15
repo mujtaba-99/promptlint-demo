@@ -84,7 +84,8 @@ test('database completes all eight study orders with immutable deadlines, protec
       await assert.rejects(rpc('study_action',token,order === 1 ? 2 : 1,tab,'sync',{}), /study:order/)
       let state = await action('sync')
       assert.equal(state.id, session)
-      assert.equal((await action('sync', {}, crypto.randomUUID())).readOnly, true)
+      const secondTab = crypto.randomUUID()
+      assert.equal((await action('sync', {}, secondTab)).id, session)
       for (const [stage, def] of assignment.stages.entries()) {
         assert.equal(state.stageIndex, stage)
         if (def.kind === 'survey') {
@@ -100,8 +101,9 @@ test('database completes all eight study orders with immutable deadlines, protec
         const address = { stage, attemptId: attempt.id }
         let messageId
         if (def.condition === 'A') {
-          await action('save', { ...address, text: 'A saved draft', revision: 2 })
+          await action('save', { ...address, text: 'A saved draft', revision: 2 }, secondTab)
           await action('save', { ...address, text: 'Old draft', revision: 1 })
+          await action('save', { ...address, text: 'Conflicting draft', revision: 2 })
           assert.equal((await action('sync')).attempt.prompt, 'A saved draft')
           if (order === 1 && def.position === 1) {
             const requestId = crypto.randomUUID()
