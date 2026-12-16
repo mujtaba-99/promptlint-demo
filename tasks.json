@@ -82,11 +82,10 @@
       "startsFrom": "A group of friends is planning a trip together.",
       "feature": "Help a group of friends keep track of shared trip expenses.",
       "scenario": [
-        "You and a group of friends are going on a trip. During the trip, different people pay for things the group needs. Sometimes an expense is for everyone, and sometimes it only involves a few people.",
-        "By the end of the trip, it can be hard to remember who paid for what and who still owes money. A few friends may have already paid each other back during the trip."
+        "You and your friends are going on a trip. Different people pay for things along the way. Some expenses are shared by everyone, while others only involve a few friends. By the end of the trip, it can be hard to work out who still owes money."
       ],
-      "goal": "You want to build an application to help the group keep track of shared expenses.",
-      "writingInstructions": "Write and refine a prompt that you could provide to an AI coding assistant to implement the application. Focus on the functionality, behavior and rules of the application rather than its visual appearance or technical implementation. Use the provided AI feedback to refine your prompt and make your own decisions about any unspecified application behavior. Finish when you are satisfied with your prompt or when the 10 minute time limit is reached.",
+      "goal": "You want to build an app that helps the group keep track of shared expenses.",
+      "writingInstructions": "Write a prompt that you could give to an AI coding assistant to build the app described above. Focus on what the app should do and what rules it should follow. Leave the visual design and technical implementation to the coding assistant. Use the AI feedback to refine your prompt and decide how the app should behave when the scenario leaves something open. Finish when you’re satisfied with your prompt or when the 10-minute time limit is reached.",
       "instructions": "Write the implementation prompt in the editor.",
       "starterPrompt": "",
       "ambiguities": [],
@@ -99,15 +98,13 @@
       "name": "Study room booking",
       "group": "written",
       "scored": false,
-      "startsFrom": "Study rooms exist on campus. No reservations have been made yet.",
-      "feature": "Find available study rooms, make reservations, view existing bookings, and manage those reservations.",
+      "startsFrom": "Study rooms exist on campus.",
+      "feature": "Help students find and reserve study rooms.",
       "scenario": [
-        "You and your classmates often need a place to work on group assignments. Your university has several study rooms that differ in size and availability.",
-        "Currently, students have difficulty finding suitable rooms and arranging reservations. Sometimes multiple groups try to reserve the same room at overlapping times. Students may also need to change their reservations when their plans change.",
-        "You want to build an application through which students can find suitable study rooms, make reservations and manage their existing reservations."
+        "You and your classmates often need somewhere to work on group assignments. The university has several study rooms, but finding one that suits your group can take time. Sometimes your plans change after you’ve arranged a room."
       ],
-      "goal": "You want to build an application to help students coordinate the use of these study rooms.",
-      "writingInstructions": "Write and refine a prompt that you could provide to an AI coding assistant to implement the application. Focus on the functionality, behavior and rules of the application rather than its visual appearance or technical implementation. Use the provided AI feedback to refine your prompt and make your own decisions about any unspecified application behavior. Finish when you are satisfied with your prompt or when the 10 minute time limit is reached.",
+      "goal": "You want to build an app that helps students find and reserve study rooms.",
+      "writingInstructions": "Write a prompt that you could give to an AI coding assistant to build the app described above. Focus on what the app should do and what rules it should follow. Leave the visual design and technical implementation to the coding assistant. Use the AI feedback to refine your prompt and decide how the app should behave when the scenario leaves something open. Finish when you’re satisfied with your prompt or when the 10-minute time limit is reached.",
       "instructions": "Write the implementation prompt in the editor.",
       "starterPrompt": "",
       "ambiguities": [],
@@ -123,11 +120,10 @@
       "startsFrom": "A campus library lends books to students.",
       "feature": "Help students and library staff coordinate book borrowing.",
       "scenario": [
-        "You and your classmates often use the campus library for course readings. The library has several copies of some books, but only one copy of others. Around assignment deadlines, several students may need the same book.",
-        "Sometimes a student comes in for a book and finds that every copy is already out. Other students may need a book for longer than they expected, while someone else is waiting to use it."
+        "You and your classmates use the campus library for course readings. The library has multiple copies of the same book. Students want to know whether they can borrow a copy, and library staff need to keep track of which copies are out and which have been returned."
       ],
-      "goal": "You want to build an application to help students and library staff manage book borrowing.",
-      "writingInstructions": "Write and refine a prompt that you could provide to an AI coding assistant to implement the application. Focus on the functionality, behavior and rules of the application rather than its visual appearance or technical implementation. Use the provided AI feedback to refine your prompt and make your own decisions about any unspecified application behavior. Finish when you are satisfied with your prompt or when the 10 minute time limit is reached.",
+      "goal": "You want to build an app that helps students and library staff manage book borrowing.",
+      "writingInstructions": "Write a prompt that you could give to an AI coding assistant to build the app described above. Focus on what the app should do and what rules it should follow. Leave the visual design and technical implementation to the coding assistant. Use the AI feedback to refine your prompt and decide how the app should behave when the scenario leaves something open. Finish when you’re satisfied with your prompt or when the 10-minute time limit is reached.",
       "instructions": "Write the implementation prompt in the editor.",
       "starterPrompt": "",
       "ambiguities": [],
@@ -143,11 +139,10 @@
       "startsFrom": "A student club is organizing events on campus.",
       "feature": "Help students and organizers coordinate sign-ups for club events.",
       "scenario": [
-        "You help run a student club that organizes events on campus. Some events can fit more people than others, and a popular event may draw more interest than the room can accommodate.",
-        "Students' plans sometimes change after they sign up. On the day of an event, organizers need to know who is coming, and students who still want to attend may be unsure whether there is room."
+        "You help run a student club that organizes campus events. Students sign up in advance, but some later find out they can’t make it. As an event gets closer, organizers need to know who’s coming, and students want to know whether there’s still room to join."
       ],
-      "goal": "You want to build an application to help students and organizers coordinate event registration.",
-      "writingInstructions": "Write and refine a prompt that you could provide to an AI coding assistant to implement the application. Focus on the functionality, behavior and rules of the application rather than its visual appearance or technical implementation. Use the provided AI feedback to refine your prompt and make your own decisions about any unspecified application behavior. Finish when you are satisfied with your prompt or when the 10 minute time limit is reached.",
+      "goal": "You want to build an app that helps students and organizers manage event registration.",
+      "writingInstructions": "Write a prompt that you could give to an AI coding assistant to build the app described above. Focus on what the app should do and what rules it should follow. Leave the visual design and technical implementation to the coding assistant. Use the AI feedback to refine your prompt and decide how the app should behave when the scenario leaves something open. Finish when you’re satisfied with your prompt or when the 10-minute time limit is reached.",
       "instructions": "Write the implementation prompt in the editor.",
       "starterPrompt": "",
       "ambiguities": [],

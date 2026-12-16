@@ -74,11 +74,11 @@ On the access-code page, show the full text in an accordion titled **Study Infor
 
 > This study explores how people use AI-based tools to write software requirements.
 >
-> You will use two AI systems, complete four prompt-writing tasks and answer short questionnaires. The session will take approximately 60 minutes.
+> You will use two AI systems, complete prompt-writing tasks and answer short questionnaires. The session will take approximately 60 minutes.
 >
 > Your prompts, AI responses, interaction logs, questionnaire responses and recordings of your activity within the study website will be collected for research purposes. Your data will be associated with a participant ID rather than your name. Your prompts will be processed by external AI services.
 >
-> Please do not enter personal or sensitive information. Participation is voluntary, and you may stop at any time without penalty.
+> Please do not enter personal or sensitive information.
 
 **Checkbox label:** I have read the information above and voluntarily agree to participate, including the recording of my interactions within the study application.
 
