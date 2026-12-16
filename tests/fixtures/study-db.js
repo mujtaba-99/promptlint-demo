@@ -7,7 +7,8 @@ export async function createStudyDatabase() {
   for (const name of ['202612140001_study.sql', '202612140002_research_views.sql', '202612140003_direct_access_codes.sql',
     '202612140004_restore_access_code_compatibility.sql', '202612140005_archive_inline_rendered_prompts.sql',
     '202612150001_inline_highlight_engagement.sql', '202612150002_workload_scale_versions.sql',
-    '202612150003_allow_multiple_study_tabs.sql']) {
+    '202612150003_allow_multiple_study_tabs.sql',
+    '202612160001_persistent_chat_drafts.sql']) {
     await db.exec(await readFile(new URL('../../supabase/migrations/' + name, import.meta.url), 'utf8'))
   }
   return db

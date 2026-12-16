@@ -179,8 +179,10 @@ test('participant completes both modes and all study stages through the browser'
   async function send(prompt) {
     await expect(chat).toBeEditable()
     await chat.fill(prompt)
-    await page.getByRole('button', { name: 'Send', exact: true }).click()
+    await page.getByRole('button', { name: 'Ask for feedback', exact: true }).click()
     await expect(page.getByText('No open decisions in this prompt.')).toBeVisible()
+    await expect(page.locator('.chat-bubble.user').last()).toHaveText(prompt)
+    await expect(chat).toHaveValue(prompt)
   }
   await expect(page.getByRole('heading', { name: 'Practice for Chat Feedback' })).toBeVisible()
   await expect(page.getByRole('timer')).toBeVisible()
@@ -191,11 +193,14 @@ test('participant completes both modes and all study stages through the browser'
   await expect(page.getByRole('heading', { name: 'Event registration' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Chat Feedback Task 1' })).toBeVisible()
   await send('Write an event registration prompt.')
-  await chat.fill('This draft was never sent.')
+  await page.reload()
+  await expect(chat).toHaveValue('Write an event registration prompt.')
+  await expect(page.locator('.chat-bubble.user')).toHaveText('Write an event registration prompt.')
+  await chat.fill('This revised draft was never sent.')
   await page.getByRole('button', { name: "I'm satisfied with my prompt" }).click()
-  await expect(page.getByLabel('Final prompt preview')).toHaveText('Write an event registration prompt.')
+  await expect(page.getByLabel('Final prompt preview')).toHaveText('This revised draft was never sent.')
   await expect(page.getByLabel('Final prompt preview')).toHaveCSS('color', 'rgb(24, 34, 48)')
-  await expect(page.getByText('The draft in the message box will not be submitted.')).toBeVisible()
+  await expect(page.getByText('The draft in the message box will not be submitted.')).toHaveCount(0)
   await page.getByRole('button', { name: 'Submit final prompt' }).click()
 
   await expect(page.getByRole('heading', { name: 'Bill splitting' })).toBeVisible()
@@ -216,7 +221,7 @@ test('participant completes both modes and all study stages through the browser'
   expect(rows).toEqual([
     { final_prompt: 'Write a study room prompt.', submission_mode: 'manual' },
     { final_prompt: 'Write a library borrowing prompt.', submission_mode: 'manual' },
-    { final_prompt: 'Write an event registration prompt.', submission_mode: 'manual' },
+    { final_prompt: 'This revised draft was never sent.', submission_mode: 'manual' },
     { final_prompt: 'Write a bill splitting prompt.', submission_mode: 'timeout' },
   ])
 })
@@ -247,7 +252,10 @@ for (let order = 2; order <= 8; order++) {
       }
       const prompt = 'Create a prompt for ' + taskNames[stage.taskNumber] + '.'
       await editor.fill(prompt)
-      if (!inline) await page.getByRole('button', { name: 'Send', exact: true }).click()
+      if (!inline) {
+        await page.getByRole('button', { name: 'Ask for feedback', exact: true }).click()
+        await expect(page.getByText('No open decisions in this prompt.')).toBeVisible()
+      }
       await page.getByRole('button', { name: "I'm satisfied with my prompt" }).click()
       await expect(page.getByLabel('Final prompt preview')).toHaveText(prompt)
       await page.getByRole('button', { name: 'Submit final prompt' }).click()

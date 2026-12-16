@@ -14,6 +14,7 @@ export default function StudyAttempt({ state, command, update, path, tab, refres
   const attemptId = attempt?.id
   const practice = stage.kind === 'demo'
   const inline = stage.condition === 'A'
+  const chatDraftSubmission = Boolean(state.chatDraftSubmission)
   const conditionName = studyConditionLabels[stage.condition]
   const taskNumber = stage.position - (stage.block - 1) * 2
   const prefix = 'promptlint:study:' + state.id + ':' + stageIndex
@@ -64,7 +65,8 @@ export default function StudyAttempt({ state, command, update, path, tab, refres
   })
 
   const finish = useMutation({ mutationFn: async ({ action, messageId }) => {
-    const revision = inline && active && action === 'submit' ? (await draft.persist()).revision : undefined
+    const revision = (inline || chatDraftSubmission) && active && action === 'submit'
+      ? (await draft.persist()).revision : undefined
     const result = await command({ action, stage: stageIndex, attemptId: attempt.id, revision, messageId })
     if (result.stageIndex > stageIndex || result.attempt?.finished) {
       if (!inline || draft.latest.current.revision <= (result.attempt?.revision ?? revision ?? attempt.revision)) clearLocal(prefix + ':draft')
@@ -76,7 +78,7 @@ export default function StudyAttempt({ state, command, update, path, tab, refres
     return studyFetch(path + '/feedback', tab, { stage: stageIndex, attemptId, ...payload }, signal)
   }, [path, tab, stageIndex, attemptId])
 
-  const study = { frozen, draft, feedback, log, attempt, onSubmit: messageId => finish.mutateAsync({ action: 'submit', messageId }) }
+  const study = { frozen, draft, feedback, log, attempt, chatDraftSubmission, onSubmit: messageId => finish.mutateAsync({ action: 'submit', messageId }) }
   const next = useCallback(async () => {
     if (active) await draft.persist().catch(() => {})
     return finish.mutateAsync({ action: 'next' }).catch(() => {})
@@ -86,7 +88,8 @@ export default function StudyAttempt({ state, command, update, path, tab, refres
       <div>
         <h1>{practice ? 'Practice for ' + conditionName : conditionName + ' Task ' + taskNumber}</h1>
         {practice && <p>{inline ? 'Type your prompt, then hover over highlighted phrases to read feedback. Revise your prompt and practice submitting it when you are ready.'
-          : 'Send your prompt to see feedback. Send your complete revised prompt each time. Your last sent message is the one you submit.'}
+          : chatDraftSubmission ? 'Write your prompt and select Ask for feedback. Read the reply, then revise your draft in the prompt box. Submit the draft when you are ready.'
+            : 'Send your prompt to see feedback. Send your complete revised prompt each time. Your last sent message is the one you submit.'}
           {' '}This is a practice demo. The next task is part of the study.</p>}
       </div>
       {remaining !== null && <div className="study-stage-timing">

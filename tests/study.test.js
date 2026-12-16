@@ -71,6 +71,7 @@ test('database completes all eight study orders with immutable deadlines, protec
     await db.exec('reset role')
     for (let order = 1; order <= 8; order++) {
       const assignment = assignmentFor(order)
+      if (order === 1) delete assignment.chatDraftSubmission
       const tab = crypto.randomUUID()
       const token = 'test-token-' + order
       const { rows: [person] } = await db.query('insert into study_participants(participant_code,access_code_hash,assigned_order) values($1,$2,$3) returning id', ['TEST-' + order,hash,order])
@@ -154,25 +155,35 @@ test('database completes all eight study orders with immutable deadlines, protec
         } else {
           messageId = crypto.randomUUID()
           const kind = 'chat'
-          const pending = await action('model_begin', { ...address, kind, model: 'test', reasoning: 'high', text: 'Last sent prompt', messageId, requestId: crypto.randomUUID() })
+          await action('save', { ...address, text: 'Last sent prompt', revision: 1 })
+          const pending = await action('model_begin', { ...address, kind, model: 'test', reasoning: 'high', text: 'Last sent prompt', messageId, draftRevision: 2, requestId: crypto.randomUUID() })
           assert.equal(pending.text, 'Last sent prompt')
-          assert.equal((await action('sync')).attempt.messages[0].status, 'running')
+          const chatState = await action('sync')
+          assert.equal(chatState.attempt.messages[0].status, 'running')
+          assert.equal(chatState.attempt.draft, assignment.chatDraftSubmission ? 'Last sent prompt' : '')
+          assert.equal(chatState.chatDraftSubmission, Boolean(assignment.chatDraftSubmission))
           await action('save', { ...address, text: 'Unsent replacement', revision: 7 })
         }
+        const submission = messageId && assignment.chatDraftSubmission ? { ...address, revision: 7 } : address
+        if (messageId && assignment.chatDraftSubmission) {
+          await assert.rejects(action('submit', { ...address, revision: 6 }), /study:revision/)
+        }
         if (def.kind === 'demo') {
-          assert.equal((await action('submit', address)).stageIndex, stage)
+          assert.equal((await action('submit', submission)).stageIndex, stage)
           state = await action('next', address)
         } else if (def.position === 2) {
           await db.query('update study_attempts set deadline_at = clock_timestamp() - interval \'1 millisecond\' where id=$1', [attempt.id])
           state = await action('sync')
           assert.equal(state.stageIndex, stage + 1)
         } else {
-          state = await action('submit', address)
-          assert.equal((await action('submit', address)).stageIndex, stage + 1)
+          state = await action('submit', submission)
+          assert.equal((await action('submit', submission)).stageIndex, stage + 1)
         }
         const { rows: [record] } = await db.query('select * from study_attempts where id=$1', [attempt.id])
-        assert.equal(record.final_prompt, def.condition === 'A' ? 'A saved draft' : 'Last sent prompt')
-        if (messageId) assert.equal(record.final_chat_message_id, messageId)
+        const expectedPrompt = def.condition === 'A' ? 'A saved draft'
+          : assignment.chatDraftSubmission ? 'Unsent replacement' : 'Last sent prompt'
+        assert.equal(record.final_prompt, expectedPrompt)
+        if (messageId) assert.equal(record.final_chat_message_id, assignment.chatDraftSubmission ? null : messageId)
         if (def.position === 2) assert.equal(record.submission_mode, 'timeout')
       }
       assert.equal(state.status, 'complete')

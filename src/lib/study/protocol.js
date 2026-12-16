@@ -36,7 +36,7 @@ export function assignmentFor(order) {
     stages.push({ kind: 'survey', block: block + 1, condition, survey: 'condition' })
   }
   stages.push({ kind: 'survey', survey: 'final' })
-  return { order: assignment.order, stages, questionnaireVersion: protocol.questionnaireVersion, surveys: protocol.surveys }
+  return { order: assignment.order, stages, questionnaireVersion: protocol.questionnaireVersion, surveys: protocol.surveys, chatDraftSubmission: true }
 }
 
 export function validatedAnswers(items, answers, complete = false) {
