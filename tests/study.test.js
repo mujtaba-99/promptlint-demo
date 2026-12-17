@@ -36,13 +36,13 @@ test('eight study orders balance task position, condition, and immediate transit
   assert.equal(assignmentFor('01'), null)
 })
 
-test('seventeen entry links cycle through the eight study orders', () => {
-  assert.equal(studyLinkCount, 17)
+test('fifty entry links cycle through the eight study orders', () => {
+  assert.equal(studyLinkCount, 50)
   for (let link = 1; link <= studyLinkCount; link++) {
     const order = ((link - 1) % 8) + 1
     assert.deepEqual(studyEntry(String(link)), { link, order })
   }
-  for (const invalid of ['0', '01', '18', '1.0', ' 1']) assert.equal(studyEntry(invalid), undefined)
+  for (const invalid of ['0', '01', '51', '1.0', ' 1']) assert.equal(studyEntry(invalid), undefined)
 })
 
 test('revised questionnaires accept seven-point workload and named comparisons, while pilot scales still validate', () => {

@@ -1,6 +1,6 @@
 # PromptLint study
 
-PromptLint compares two ways of giving AI feedback on a software requirements prompt. Inline Feedback highlights issues as a participant writes. Chat Feedback gives feedback on the current message after the participant sends it. Study links run from `/study/1` through `/study/17`. Links 9 through 16 repeat study orders 1 through 8, and link 17 uses order 1.
+PromptLint compares two ways of giving AI feedback on a software requirements prompt. Inline Feedback highlights issues as a participant writes. Chat Feedback gives feedback on the current message after the participant sends it. Study links run from `/study/1` through `/study/50` and repeat study orders 1 through 8. For example, links 10, 18, and 50 all use order 2.
 
 ## Run locally
 
