@@ -67,8 +67,8 @@ test('participant completes both modes and all study stages through the browser'
   expect((await page.request.get(base + '/')).status()).toBe(404)
   expect((await page.request.post(base + '/api/audit', { data: {} })).status()).toBe(404)
   expect((await page.request.get(base + '/study/16')).status()).toBe(200)
-  expect((await page.request.get(base + '/study/17')).status()).toBe(404)
-  await page.goto(base + '/study/9')
+  expect((await page.request.get(base + '/study/18')).status()).toBe(404)
+  await page.goto(base + '/study/17')
   await expect(page.getByRole('button', { name: 'Continue', exact: true })).toBeDisabled()
   await page.getByRole('button', { name: 'Study Information and Consent' }).click()
   await expect(page.getByText('Your prompts will be processed by external AI services.', { exact: false })).toBeVisible()
@@ -99,7 +99,7 @@ test('participant completes both modes and all study stages through the browser'
   await expect(page.getByText('Saved', { exact: true })).toHaveCount(0)
   await expect(page.getByText('This is a practice demo.', { exact: false })).toBeVisible()
   const otherTab = await context.newPage()
-  await otherTab.goto(base + '/study/9')
+  await otherTab.goto(base + '/study/17')
   await expect(otherTab.getByRole('textbox', { name: 'Implementation prompt' })).toBeEditable()
   await otherTab.close()
   await inline.fill('Write a shopping list prompt.')
@@ -145,7 +145,7 @@ test('participant completes both modes and all study stages through the browser'
   await expect(tooltip.getByText('Ambiguity', { exact: true })).toBeVisible()
   await expect(tooltip.getByText('Incompleteness', { exact: true })).toBeVisible()
   await expect.poll(async () => (await db.query("select highlights_opened, hover_events::integer from study_inline_highlight_engagement where stage=1")).rows[0]).toEqual({ highlights_opened: 2, hover_events: 1 })
-  const feedbackPath = '**/api/study/9/feedback'
+  const feedbackPath = '**/api/study/17/feedback'
   await page.route(feedbackPath, route => route.abort())
   await inline.fill('Write a study room prompt. Add a rule.')
   await expect(mark).toHaveText('Write a study room')

@@ -2,7 +2,7 @@ import protocol from '../../../study-protocol.json' with { type: 'json' }
 
 export { protocol }
 
-export const studyLinkCount = 2 * protocol.orders.length
+export const studyLinkCount = 17
 export const studyConditionLabels = { A: 'Inline Feedback', B: 'Chat Feedback' }
 export const comparisonChoices = [
   { value: 'inline', label: studyConditionLabels.A },
