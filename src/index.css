@@ -117,12 +117,9 @@ mark.lint-mark.active { background: #fce9d8; }
 .chat-bubble p + p { margin-top: 4px; }
 .lint-card .topic, .chat-finding .topic { font-size: 13px; font-weight: 650; margin-top: 12px; }
 .lint-card > div:first-child > .topic { margin-top: 0; }
-.lint-category .lint-category-heading { margin: 0 0 6px; color: var(--ink); font-size: 16px; font-weight: 750; letter-spacing: normal; text-transform: none; }
-.lint-category + .lint-category { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
 .lint-finding .topic { font-size: 13px; font-weight: 650; margin-top: 0; }
 .lint-finding + .lint-finding { margin-top: 10px; }
 .chat-bubble .feedback-excerpt { margin: 0 0 8px; color: var(--ink); font-size: 17px; font-weight: 750; overflow-wrap: anywhere; }
-.feedback-phrase .lint-category-heading { font-size: 14px; }
 .feedback-phrase + .feedback-phrase { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
 .lint-card .lint-feedback-status { margin-top: 10px; color: var(--muted); }
 .chat-question { font-size: 14px; margin-top: 4px; }

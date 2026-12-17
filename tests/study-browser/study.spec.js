@@ -140,11 +140,11 @@ test('participant completes both modes and all study stages through the browser'
   const bounds = await mark.boundingBox()
   const tooltip = page.getByRole('tooltip')
   await page.mouse.move(bounds.x + 2, bounds.y + bounds.height / 2)
-  await expect(tooltip.getByText('Ambiguity', { exact: true })).toBeVisible()
-  await expect(tooltip.getByText('Incompleteness', { exact: true })).toBeVisible()
+  const hoverQuestions = tooltip.getByText('What actions should users be able to take?', { exact: true })
+  await expect(hoverQuestions).toHaveCount(2)
+  await expect(tooltip.getByText(/^(Ambiguity|Incompleteness|Inconsistency)$/)).toHaveCount(0)
   await page.mouse.move(bounds.x + bounds.width - 2, bounds.y + bounds.height / 2)
-  await expect(tooltip.getByText('Ambiguity', { exact: true })).toBeVisible()
-  await expect(tooltip.getByText('Incompleteness', { exact: true })).toBeVisible()
+  await expect(hoverQuestions).toHaveCount(2)
   await expect.poll(async () => (await db.query("select highlights_opened, hover_events::integer from study_inline_highlight_engagement where stage=1")).rows[0]).toEqual({ highlights_opened: 2, hover_events: 1 })
   const feedbackPath = '**/api/study/17/feedback'
   await page.route(feedbackPath, route => route.abort())
@@ -177,18 +177,21 @@ test('participant completes both modes and all study stages through the browser'
   await submitSurvey(page, 'Inline Feedback questionnaire')
 
   const chat = page.getByRole('textbox', { name: 'Prompt message' })
-  async function send(prompt) {
+  async function send(prompt, expectedReply = 'No open decisions in this prompt.') {
     await expect(chat).toBeEditable()
     await chat.fill(prompt)
     await page.getByRole('button', { name: 'Ask for feedback', exact: true }).click()
-    await expect(page.getByText('No open decisions in this prompt.')).toBeVisible()
+    await expect(page.getByText(expectedReply, { exact: true })).toBeVisible()
     await expect(page.locator('.chat-bubble.user').last()).toHaveText(prompt)
     await expect(chat).toHaveValue(prompt)
   }
   await expect(page.getByRole('heading', { name: 'Practice for Chat Feedback' })).toBeVisible()
   await expect(page.getByRole('timer')).toBeVisible()
   await expect(chat).toHaveValue('')
-  await send('Write a shopping list application.')
+  await send('Write a shopping list application.', 'What should users be able to do with a list item?')
+  const practiceReply = page.locator('.chat-bubble.assistant')
+  await expect(practiceReply.getByText('Managing list items', { exact: true })).toBeVisible()
+  await expect(practiceReply.getByText(/^(Ambiguity|Incompleteness|Inconsistency)$/)).toHaveCount(0)
   await page.getByRole('button', { name: 'Next', exact: true }).click()
 
   await expect(page.getByRole('heading', { name: 'Event registration' })).toBeVisible()
