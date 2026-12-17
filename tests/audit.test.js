@@ -192,7 +192,7 @@ test('chat streams detailed findings and distinguishes empty results from interr
   t.mock.method(globalThis, 'fetch', async (_url, options) => {
     const request = JSON.parse(options.body)
     assert.equal(request.model, 'gpt-6.1-terra')
-    assert.equal(request.reasoning.effort, 'high')
+    assert.equal(request.reasoning.effort, 'medium')
     assert.deepEqual(JSON.parse(request.input), { userPrompt: 'Students can manage bookings' })
     assert.match(request.instructions, /Each finding must relate to the quoted or highlighted text and the behavior it describes/)
     assert.match(request.instructions, /one focused clarification question/)

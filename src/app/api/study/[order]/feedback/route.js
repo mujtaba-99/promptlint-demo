@@ -12,7 +12,7 @@ export const maxDuration = 300
 const modelSettings = {
   highlights: ['gpt-6-luna', 'none'],
   details: ['gpt-6-luna', 'medium'],
-  chat: ['gpt-6.1-terra', 'high'],
+  chat: ['gpt-6.1-terra', 'medium'],
 }
 const publicFailure = 'Feedback could not be loaded. Try again.'
 

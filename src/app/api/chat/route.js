@@ -96,7 +96,7 @@ export async function POST(request) {
             let raw = ''
             for await (const delta of openAIDeltas({
               instructions: chatInstructions, input: { userPrompt: body.prompt }, schema: chatSchema,
-              model: 'gpt-6.1-terra', effort: 'high', signal: request.signal, onResponseId: study?.onResponseId,
+              model: 'gpt-6.1-terra', effort: 'medium', signal: request.signal, onResponseId: study?.onResponseId,
             })) {
               if (!raw) study?.onFirstDelta?.()
               raw += delta
