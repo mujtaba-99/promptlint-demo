@@ -1,4 +1,4 @@
-import { auditSchema, auditInstructions, auditInput, callOpenAI, normalizeFindings, scriptedAudit } from '../../../lib/core.js'
+import { auditSchema, auditInstructions, callOpenAI, normalizeFindings, scriptedAudit } from '../../../lib/core.js'
 import { route, validatePrompt, fail, modelRequest } from '../../../lib/api.js'
 import { anchorHighlights, detailRules, detailSchema, detailTargets, highlightRules, highlightSchema, indexedWords, inlineModel } from '../../../lib/inline-audit.js'
 import { studyProviderContext } from '../../../lib/study/provider-context.js'
@@ -26,7 +26,7 @@ export const POST = route(async (b, request) => {
   if (b.stage === 'highlights') {
     const words = indexedWords(b.prompt)
     return modelRequest(async () => {
-      const input = { ...auditInput(b.prompt, task), indexedWords: words.map(({ text }, i) => [i + 1, text]) }
+      const input = { userPrompt: b.prompt, indexedWords: words.map(({ text }, i) => [i + 1, text]) }
       const { items, metadata } = await structuredAudit({
         instructions: highlightRules, input, schema: highlightSchema, model: inlineModel,
         effort: 'none', maxOutputTokens: 512, signal: request.signal,
@@ -39,7 +39,7 @@ export const POST = route(async (b, request) => {
     if (!targets) fail('Invalid inline highlights.')
     return modelRequest(async () => {
       const { items, metadata } = await structuredAudit({
-        instructions: detailRules, input: { ...auditInput(b.prompt, task), targets },
+        instructions: detailRules, input: { userPrompt: b.prompt, targets },
         schema: detailSchema, model: inlineModel, effort: 'medium', signal: request.signal,
       }, 'details', attempts)
       const ordered = targets.map(target => items.find(detail => detail?.id === target.id && detail.question?.trim()))
@@ -49,7 +49,7 @@ export const POST = route(async (b, request) => {
   }
   return modelRequest(async () => {
     const { items, metadata } = await structuredAudit({
-      instructions: auditInstructions, input: auditInput(b.prompt, task), schema: auditSchema, effort: 'none', signal: request.signal,
+      instructions: auditInstructions, input: { userPrompt: b.prompt }, schema: auditSchema, effort: 'none', signal: request.signal,
     }, 'findings', attempts)
     return { findings: normalizeFindings(b.prompt, items.slice(0, 6)), mode: 'live', ...metadata }
   })

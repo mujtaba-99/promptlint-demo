@@ -120,7 +120,7 @@ Freeze the model provider, settings, system prompts, feedback format, audit debo
 
 Inline audits reference a specific draft revision. Supabase keeps a single current draft for recovery. Archive the exact prompt in the research history when its highlights appear. Empty, failed, and stale audits create no prompt snapshots. Record feedback openings separately. Save the final submitted prompt separately, with no additional audit.
 
-Each chat model request includes only the user message sent on that turn and the task context. Earlier user messages and assistant replies stay visible in order and are saved for recovery and research. The server does not send the transcript to the model. Preserve the existing streaming behavior and log model request IDs, response IDs, and failures.
+Each chat model request includes only the draft sent on that turn. Inline receives the current draft with word indices or highlight targets. Earlier user messages and assistant replies stay visible in order and are saved for recovery and research. The server does not send the transcript to the model. Preserve the existing streaming behavior and log model request IDs, response IDs, and failures.
 
 For either condition, log the initial model failure and retry it automatically once using the same prompt version or chat message. If the automatic retry fails, show a Retry button. The participant initiates any further attempt. Log each attempt with a new request ID linked to the original prompt version or message. In chat, retry the same message without adding another user message. The timer continues through failures and retries.
 
@@ -243,7 +243,7 @@ Required acceptance tests:
 - In both conditions and demos, the same low-emphasis completion control opens a confirmation dialog; cancelling preserves the prompt and running timer, confirming saves the correct final prompt once, and timeout while the dialog is open auto-submits without confirmation. Demo confirmation ends practice only and shows Next. Verify keyboard/focus behavior and chat draft persistence and submission without a final feedback request.
 - Each record links to correct session/attempt; demo data excluded from analysis; counters match raw logs; questionnaire responses not duplicated and N/A preserved.
 - Login requires the combined consent checkbox. A valid access code and matching order produce one versioned consent record before the first demo. Replay starts after recorded consent and excludes the access-code page. Verify identity reset, intact Supabase records when replay fails, and the approved deletion procedure.
-- Chat feedback requests include the current user message and task context while saved chat history contains every turn. Simulate two consecutive model failures and verify one automatic retry followed by participant-initiated retry, with unique request IDs and no duplicate chat message.
+- Chat feedback requests include only the current draft while saved chat history contains every turn. Simulate two consecutive model failures and verify one automatic retry followed by participant-initiated retry, with unique request IDs and no duplicate chat message.
 - Blinded export contains no condition labels/interaction metadata; raw exports reconstruct full chronology; production test data isolated.
 
 ## 12. Confirmed decisions and remaining details
@@ -270,7 +270,7 @@ Required acceptance tests:
 | 16 | Incorrect order URL | Reject and ask participant to use assigned URL |
 | 17 | Inline autosave | Update one Supabase recovery draft and back it up locally. Archive only prompt versions with displayed highlights |
 | 18 | Manual task completion | Subtle shared satisfaction button, confirmation dialog, and identical practice in both demos |
-| 19 | Chat model context | Send only the message from the current turn and task context. Store the full conversation for the UI and research |
+| 19 | Chat model context | Send only the draft from the current turn. Store the full conversation for the UI and research |
 | 20 | Consent | Use the Section 3.2 wording in an expandable section on the access-code page. Require one checkbox for study participation and recording |
 | 21 | Site wording | Use plain, natural language without em dashes |
 

@@ -242,7 +242,7 @@ test('study HTTP handlers gate consent and automatically retry chat once without
   assert.equal(retry.at(-1).done, true)
   assert.equal(calls[2].model, 'gpt-6.1-terra')
   assert.equal(calls[2].reasoning.effort, 'high')
-  assert.equal(JSON.parse(calls[0].input).userPrompt, body.text)
+  assert.deepEqual(JSON.parse(calls[0].input), { userPrompt: body.text })
   assert.ok(calls.every(call => !call.input.includes('Ignore the current prompt.')))
   const { attempt } = await (await GET(req(), { params })).json()
   assert.equal(attempt.messages.length, 1)

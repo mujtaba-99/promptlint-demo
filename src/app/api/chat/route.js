@@ -1,4 +1,4 @@
-import { auditSchema, auditInstructions, auditInput, normalizeFindings, openAIDeltas } from '../../../lib/core.js'
+import { auditSchema, auditInstructions, normalizeFindings, openAIDeltas } from '../../../lib/core.js'
 import { parseBody, validatePrompt, modelRequest } from '../../../lib/api.js'
 import { studyProviderContext } from '../../../lib/study/provider-context.js'
 
@@ -25,7 +25,7 @@ const chatSchema = {
 
 const chatInstructions = `${auditInstructions}
 
-For each finding, use the explanation field for two or three sentences. Describe the specific gap, ambiguity, or conflict and explain why it matters for someone using the app. Use a concrete example from the scenario or show how two plausible interpretations would lead to different behavior. Preserve what the user already specified. Then use the question field to ask what the user wants the app to do. Avoid repeating the question, deciding on the user's behalf, or adding optional features just to make the response longer.`
+For each finding, use the explanation field for two or three sentences. Describe the specific gap, ambiguity, or conflict and explain why it matters for someone using the app. Use a concrete example from the user prompt or show how two plausible interpretations would lead to different behavior. Preserve what the user already specified. Then use the question field to ask what the user wants the app to do. Avoid repeating the question, deciding on the user's behalf, or adding optional features just to make the response longer.`
 
 function completeFindings(text) {
   const key = text.indexOf('"findings"')
@@ -82,7 +82,7 @@ export async function POST(request) {
   try {
     const body = await parseBody(request)
     const study = studyProviderContext(request)
-    const task = validatePrompt(body, study?.task)
+    validatePrompt(body, study?.task)
     const structured = request.headers.get('accept')?.includes('application/x-ndjson')
     const encoder = new TextEncoder()
     const stream = new ReadableStream({
@@ -95,7 +95,7 @@ export async function POST(request) {
           await modelRequest(async () => {
             let raw = ''
             for await (const delta of openAIDeltas({
-              instructions: chatInstructions, input: auditInput(body.prompt, task), schema: chatSchema,
+              instructions: chatInstructions, input: { userPrompt: body.prompt }, schema: chatSchema,
               model: 'gpt-6.1-terra', effort: 'high', signal: request.signal, onResponseId: study?.onResponseId,
             })) {
               if (!raw) study?.onFirstDelta?.()

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { tasks, publicTask, scriptedAudit, normalizeFindings, auditInput, callOpenAI } from '../src/lib/core.js'
+import { tasks, publicTask, scriptedAudit, normalizeFindings, callOpenAI } from '../src/lib/core.js'
 import { segmentsFor } from '../src/client-utils.js'
 import { POST as audit } from '../src/app/api/audit/route.js'
 import { GET as config } from '../src/app/api/config/route.js'
@@ -15,9 +15,9 @@ test('the task catalog and config endpoint contain all four written tasks', asyn
 test('scripted auditing supports written tasks with no scripted findings', () => {
   for (const task of tasks) assert.deepEqual(scriptedAudit('Describe the application.', task), [])
 })
-test('public task and live model context omit ground-truth answers and scoring', () => {
+test('public task omits ground-truth answers and scoring', () => {
   for (const task of tasks) {
-    const exposed = JSON.stringify({ public: publicTask(task), model: auditInput(task.starterPrompt, task) })
+    const exposed = JSON.stringify(publicTask(task))
     for (const key of ['referenceDecision', 'completeSpecification', 'resolutionChecklist', 'resolvedWhen', 'modelAssumption']) assert.equal(exposed.includes(key), false)
   }
 })
@@ -114,10 +114,14 @@ test('live inline audits use Luna for indexed highlights, then for the requested
     { id: 2, type: 'incompleteness', start: 16, end: 27 },
   ])
   assert.equal(calls.length, 1)
+  assert.match(calls[0].instructions, /Each finding must relate to the quoted or highlighted text and the behavior it describes/)
   assert.equal(calls[0].model, 'gpt-6-luna')
   assert.equal(calls[0].reasoning.effort, 'none')
   assert.equal(calls[0].max_output_tokens, 512)
-  assert.deepEqual(JSON.parse(calls[0].input).indexedWords[3], [4, 'room.'])
+  const highlightInput = JSON.parse(calls[0].input)
+  assert.deepEqual(Object.keys(highlightInput).sort(), ['indexedWords', 'userPrompt'])
+  assert.equal(highlightInput.userPrompt, body.prompt)
+  assert.deepEqual(highlightInput.indexedWords[3], [4, 'room.'])
 
   const invalid = await audit(request({ ...body, stage: 'details', findings: [{ ...findings[0], end: 99 }] }))
   assert.equal(invalid.status, 400)
@@ -132,6 +136,7 @@ test('live inline audits use Luna for indexed highlights, then for the requested
   assert.equal(calls[1].model, 'gpt-6-luna')
   assert.equal(calls[1].reasoning.effort, 'medium')
   const detailInput = JSON.parse(calls[1].input)
+  assert.deepEqual(Object.keys(detailInput).sort(), ['targets', 'userPrompt'])
   assert.equal(detailInput.userPrompt, body.prompt)
   assert.deepEqual(detailInput.targets.map(item => item.id), [1, 2])
   assert.deepEqual(detailInput.targets.map(({ excerpt, start, end }) => [excerpt, start, end]), [
@@ -188,7 +193,8 @@ test('chat streams detailed findings and distinguishes empty results from interr
     const request = JSON.parse(options.body)
     assert.equal(request.model, 'gpt-6.1-terra')
     assert.equal(request.reasoning.effort, 'high')
-    assert.match(request.instructions, /Read the stated goal and each sentence of the scenario/)
+    assert.deepEqual(JSON.parse(request.input), { userPrompt: 'Students can manage bookings' })
+    assert.match(request.instructions, /Each finding must relate to the quoted or highlighted text and the behavior it describes/)
     assert.match(request.instructions, /one focused clarification question/)
     assert.match(request.instructions, /explanation field for two or three sentences/)
     assert.ok(request.text.format.schema.properties.findings.items.required.includes('explanation'))
