@@ -52,7 +52,7 @@ export async function POST(request, { params }) {
     let context = requestContext(request, (await params).order, request.headers.get('x-study-tab'))
     const action = body.action
     if (action === 'login') {
-      const token = await signIn(request, context.order, body)
+      const token = await signIn(request, body)
       context = { ...context, token }
       return json(present(await command(context, 'sync')), { headers: { 'Set-Cookie': cookieHeader(request, token) } })
     }

@@ -13,9 +13,9 @@ This plan records the confirmed researcher decisions and the remaining protocol 
 - Eight participants complete one balanced schedule cycle; additional participants can repeat the eight assignments. This is counterbalancing, not a statistical power justification.
 - Presentation source: HAI Project Presentation Mujtaba (4).pdf, slides 12–15. Latest user instructions supersede the presentation's N=6 with an eight-order schedule. Actual recruitment target still needs confirmation.
 
-## 2. Single study application, sixteen entry URLs
+## 2. Single study application with a shared sign-in link
 
-Use a single route such as `/study/[order]` with entry links from 1 through 16. Links 1 through 8 use the matching study order. Links 9 through 16 repeat orders 1 through 8 for a second group of participants. The same controller and versioned configuration serve both groups. Example logical configuration:
+Use `/study/1` as the shared sign-in link. Existing numbered links open the same sign-in flow. Example logical configuration:
 
 ```json
 {
@@ -35,11 +35,11 @@ Use a single route such as `/study/[order]` with entry links from 1 through 16. 
 }
 ```
 
-The server resolves each link to an order from 1–8 and checks it against the order assigned in Supabase. The access code authorizes the participant. Reject a link that resolves to a different order with a message asking the participant to use their assigned URL. An order mismatch leaves the assignment and session untouched. Freeze the assignment and protocol version at session creation. Randomize or preassign recruitment slots independently of participant names and track dropouts and replacement slots. One complete cycle has 32 trials, 16 per condition, four appearances per task and condition, two appearances per task and position, and four participants per starting condition. Learning or carryover effects may still occur.
+The server checks the participant's access code and loads their assigned order from Supabase. Returning participants resume the order stored with their session. Freeze the assignment and protocol version at session creation. Randomize or preassign recruitment slots independently of participant names and track dropouts and replacement slots. One complete cycle has 32 trials, 16 per condition, four appearances per task and condition, two appearances per task and position, and four participants per starting condition. Learning or carryover effects may still occur.
 
 ## 3. Participant flow and state machine
 
-1. Open the assigned URL and enter the participant ID and access code. The same page has the expandable study information and required consent checkbox in section 3.2.
+1. Open the shared study link and enter the participant ID and access code. The same page has the expandable study information and required consent checkbox in section 3.2.
 2. Validate the access code and assigned order, then save the participant's consent before collecting task data or starting replay.
 3. Proceed directly to the first demo after consent is saved. Demographics are collected separately.
 4. First condition instructions followed by interactive practice, maximum five minutes; Next is enabled early.
@@ -235,7 +235,7 @@ Provide CSV/JSON exports: participant/session assignment; task attempts (one row
 6. Run automated tests and end-to-end dry runs for all eight orders on test data; pilot task timing and questionnaire burden; freeze production configuration.
 
 Required acceptance tests:
-- All 16 entry URLs resolve to the correct one of eight study orders. Each sequence has four distinct tasks, with two in each condition. Verify balance programmatically across each group of eight links.
+- The shared sign-in link resolves the participant's assigned order from Supabase. Each sequence has four distinct tasks, with two in each condition. Verify balance across the eight study orders.
 - Wrong code, invalid order, order mismatch and cross-participant API access denied; secrets not shipped to browser; researcher-only operations protected; no participant-accessible admin route.
 - Reload during demo, inline editing, chat streaming, both surveys and final screen restores correct state; refresh never extends deadline.
 - Both demos display identical shopping-list brief and fresh input; no demo is scored. Task loading does not consume time; once ready, the deadline is created exactly once without a Start button. Surveys remain editable beyond target durations without forced submission. Wrong-order login does not redirect or create/advance a session. Rapid inline edits update local backup immediately and debounce database writes; refresh restores the latest eligible draft without stale overwrites.
@@ -287,6 +287,6 @@ Required acceptance tests:
 
 ### Handoff instructions for coding agent
 
-Use shared components and one study controller for all sixteen links. Reuse the existing study tasks and feedback interfaces. Implement participant access by study code, server-authoritative timing, durable saves, condition-specific logs, the retry sequence in section 5, and secure Supabase access. Use the Supabase console and restricted scripts for researcher operations. Follow the confirmed protocol and ask the researcher about remaining decisions that affect it. Run the acceptance tests in section 11 plus tests for final draft selection, chat drafts without a feedback request, empty drafts, expired or failed requests, chat streaming, and early demo exit. Verify the full flow in all eight assignments before recruitment.
+Use shared components and one study controller for all sign-in links. Reuse the existing study tasks and feedback interfaces. Implement participant access by study code, server-authoritative timing, durable saves, condition-specific logs, the retry sequence in section 5, and secure Supabase access. Use the Supabase console and restricted scripts for researcher operations. Follow the confirmed protocol and ask the researcher about remaining decisions that affect it. Run the acceptance tests in section 11 plus tests for final draft selection, chat drafts without a feedback request, empty drafts, expired or failed requests, chat streaming, and early demo exit. Verify the full flow in all eight assignments before recruitment.
 
 The remaining protocol items need confirmation before production data collection.

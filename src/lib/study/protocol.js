@@ -19,7 +19,7 @@ export function studyEntry(value) {
   if (!/^[1-9]\d?$/.test(segment)) return undefined
   const link = Number(segment)
   if (link > studyLinkCount) return undefined
-  return { link, order: protocol.orders[(link - 1) % protocol.orders.length].order }
+  return { link }
 }
 
 export function assignmentFor(order) {

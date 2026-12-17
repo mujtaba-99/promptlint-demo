@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { createStudyDatabase, studyDbResponse } from '../fixtures/study-db.js'
 import { hashAccessCode } from '../../src/lib/study/access.js'
-import { assignmentFor } from '../../src/lib/study/protocol.js'
+import { assignmentFor, studyLinkCount } from '../../src/lib/study/protocol.js'
 
 let db, api, app, base
 test.beforeAll(async () => {
@@ -68,7 +68,7 @@ test('participant completes both modes and all study stages through the browser'
   expect((await page.request.post(base + '/api/audit', { data: {} })).status()).toBe(404)
   expect((await page.request.get(base + '/study/16')).status()).toBe(200)
   expect((await page.request.get(base + '/study/18')).status()).toBe(200)
-  expect((await page.request.get(base + '/study/51')).status()).toBe(404)
+  expect((await page.request.get(base + '/study/' + (studyLinkCount + 1))).status()).toBe(404)
   await page.goto(base + '/study/17')
   await expect(page.getByRole('button', { name: 'Continue', exact: true })).toBeDisabled()
   await page.getByRole('button', { name: 'Study Information and Consent' }).click()
@@ -234,8 +234,7 @@ const taskNames = { 4: 'Bill splitting', 5: 'Study room booking', 6: 'Library bo
 for (let order = 2; order <= 8; order++) {
   test('participant can complete assigned browser order ' + order, async ({ page }) => {
     test.setTimeout(60000)
-    const link = order === 2 ? 50 : order + 8
-    await page.goto(base + '/study/' + link)
+    await page.goto(base + '/study/1')
     await page.getByLabel('Participant ID').fill('BROWSER-' + order)
     await page.getByLabel('Access code').fill('browser-code')
     await page.getByRole('checkbox').check()

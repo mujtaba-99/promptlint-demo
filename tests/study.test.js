@@ -36,13 +36,11 @@ test('eight study orders balance task position, condition, and immediate transit
   assert.equal(assignmentFor('01'), null)
 })
 
-test('fifty entry links cycle through the eight study orders', () => {
-  assert.equal(studyLinkCount, 50)
+test('study entry links validate the URL without selecting an order', () => {
   for (let link = 1; link <= studyLinkCount; link++) {
-    const order = ((link - 1) % 8) + 1
-    assert.deepEqual(studyEntry(String(link)), { link, order })
+    assert.deepEqual(studyEntry(String(link)), { link })
   }
-  for (const invalid of ['0', '01', '51', '1.0', ' 1']) assert.equal(studyEntry(invalid), undefined)
+  for (const invalid of ['0', '01', String(studyLinkCount + 1), '1.0', ' 1']) assert.equal(studyEntry(invalid), undefined)
 })
 
 test('revised questionnaires accept seven-point workload and named comparisons, while pilot scales still validate', () => {
@@ -216,9 +214,9 @@ test('study HTTP handlers gate consent and automatically retry chat once without
   })
   await db.query('insert into study_participants(participant_code,access_code,assigned_order) values($1,$2,5)', ['PILOT-5','TEST25'])
   const tab = crypto.randomUUID()
-  const params = Promise.resolve({ order: '13' })
+  const params = Promise.resolve({ order: '1' })
   let cookie
-  const req = (body, suffix = '') => new Request('http://localhost/api/study/13' + suffix, {
+  const req = (body, suffix = '') => new Request('http://localhost/api/study/1' + suffix, {
     method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', 'x-study-tab': tab, ...(cookie ? { Cookie: cookie } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   })
@@ -229,6 +227,15 @@ test('study HTTP handlers gate consent and automatically retry chat once without
   const authenticated = await POST(req({ ...login, consent: true }), { params })
   assert.equal(authenticated.status, 200)
   cookie = authenticated.headers.get('set-cookie').split(';')[0]
+  const authenticatedState = await authenticated.json()
+  assert.equal(authenticatedState.firstCondition, 'B')
+  assert.equal(authenticatedState.stage.condition, 'B')
+  assert.equal((await GET(req(), { params: Promise.resolve({ order: '19' }) })).status, 200)
+  await db.query("update study_participants set assigned_order=1 where participant_code='PILOT-5'")
+  const resumed = await POST(req({ ...login, consent: true }), { params })
+  assert.equal(resumed.status, 200)
+  assert.equal((await resumed.json()).id, authenticatedState.id)
+  cookie = resumed.headers.get('set-cookie').split(';')[0]
   const started = await (await POST(req({ action: 'start', stage: 0 }), { params })).json()
   const messageId = crypto.randomUUID()
   const body = { kind: 'chat', stage: 0, attemptId: started.attempt.id, messageId, text: 'Write a shopping list app.' }

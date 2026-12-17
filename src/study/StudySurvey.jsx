@@ -4,8 +4,8 @@ import { Button, Card } from '../components/ui/study-controls.jsx'
 import { comparisonChoices, studyConditionLabels, validatedAnswers } from '../lib/study/protocol.js'
 import { useStudyDraft } from './useStudyDraft.js'
 
-export default function StudySurvey({ firstCondition, state, command, update }) {
-  const { stage, stageIndex, questions, survey } = state
+export default function StudySurvey({ state, command, update }) {
+  const { stage, stageIndex, questions, survey, firstCondition } = state
   const draft = useStudyDraft({
     key: 'promptlint:study:' + state.id + ':survey:' + stageIndex,
     serverValue: survey?.answers || {}, serverRevision: survey?.revision || 0, enabled: true,

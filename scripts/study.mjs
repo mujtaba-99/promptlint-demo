@@ -3,7 +3,7 @@ import { randomInt, randomUUID } from 'node:crypto'
 import { resolve, join } from 'node:path'
 import { studyDb } from '../src/lib/study/db.js'
 import { newAccessCode, validParticipantCode } from '../src/lib/study/access.js'
-import { studyEntry, studyOrder } from '../src/lib/study/protocol.js'
+import { studyOrder } from '../src/lib/study/protocol.js'
 
 const [action, arg, extra] = process.argv.slice(2)
 const usage = 'Commands: provision P01 1, seed-pilot, reset P01, revoke P01, export PATH'
@@ -20,9 +20,7 @@ async function provision(code, value) {
   const accessCode = newAccessCode()
   result(await db.from('study_participants').insert({ participant_code: code, access_code: accessCode, assigned_order: order }))
   const base = process.env.STUDY_BASE_URL || 'http://localhost:3000'
-  const preferredLink = /^\d{1,2}$/.test(code) ? studyEntry(Number(code)) : undefined
-  const link = preferredLink?.order === order ? preferredLink.link : order
-  process.stdout.write(code + ' ' + new URL('/study/' + link, base) + ' ' + accessCode + '\n')
+  process.stdout.write(code + ' ' + new URL('/study/1', base) + ' ' + accessCode + '\n')
 }
 
 async function readAll(table, column, select = '*') {

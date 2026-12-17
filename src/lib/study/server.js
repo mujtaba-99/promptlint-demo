@@ -33,10 +33,9 @@ export async function rpc(name, params) {
 }
 
 export function requestContext(request, value, tab) {
-  const order = studyEntry(value)?.order
-  if (!order) throw studyError(404, 'This study link is invalid.')
+  if (!studyEntry(value)) throw studyError(404, 'This study link is invalid.')
   if (!validUuid(tab)) throw studyError(400, 'Reload this page to reconnect.')
-  return { order, tab, token: readStudyToken(request) }
+  return { tab, token: readStudyToken(request) }
 }
 
 export function readStudyToken(request) {
@@ -50,7 +49,7 @@ export function cookieHeader(request, token) {
   return [cookieName + '=' + (token || ''), 'Path=/', 'HttpOnly', 'SameSite=Strict', 'Max-Age=' + (token ? 86400 : 0), secure && 'Secure'].filter(Boolean).join('; ')
 }
 
-export async function signIn(request, order, body) {
+export async function signIn(request, body) {
   if (body.consent !== true || body.consentVersion !== protocol.consentVersion) {
     throw studyError(400, 'Read the study information and check the consent box to continue.')
   }
@@ -61,11 +60,15 @@ export async function signIn(request, order, body) {
   const allowed = await Promise.all([rpc('study_check_login_limit', { p_bucket: tokenHash('code:' + participant), p_limit: 12 }),
     rpc('study_check_login_limit', { p_bucket: tokenHash('network:' + ip), p_limit: 80 })])
   if (!allowed.every(Boolean)) throw studyError(429, 'Too many sign-in attempts. Try again in ten minutes.')
-  const person = unwrap(await studyDb().from('study_participants').select('id,access_code,access_code_hash,status').eq('participant_code', participant).maybeSingle())
+  const person = unwrap(await studyDb().from('study_participants').select('id,access_code,access_code_hash,status,assigned_order').eq('participant_code', participant).maybeSingle())
   const match = person?.access_code ? matchDirectAccessCode(code, person.access_code) : await matchAccessCode(code, person?.access_code_hash)
   if (!match || person?.status !== 'enabled') throw studyError(...errors.login)
-  const token = newToken()
+  const saved = unwrap(await studyDb().from('study_sessions').select('assigned_order:assignment->>order')
+    .eq('participant_id', person.id).neq('status', 'abandoned')
+    .order('started_at', { ascending: false }).limit(1).maybeSingle())
+  const order = Number(saved?.assigned_order ?? person.assigned_order)
   const assignment = assignmentFor(order)
+  const token = newToken()
   assignment.tasks = Object.fromEntries(assignment.stages.filter(stage => stage.taskNumber).map(stage => {
     const task = stage.kind === 'demo' ? protocol.demo : tasks.find(item => item.number === stage.taskNumber)
     return [stage.taskNumber, publicTask(task)]
@@ -80,7 +83,7 @@ export async function signIn(request, order, body) {
 
 export function command(context, action, payload = {}) {
   if (!context.token) throw studyError(...errors.auth)
-  return rpc('study_action', { p_token: tokenHash(context.token), p_order: context.order,
+  return rpc('study_session_action', { p_token: tokenHash(context.token),
     p_tab: context.tab, p_action: action, p_payload: payload })
 }
 
