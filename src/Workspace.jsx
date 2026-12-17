@@ -5,7 +5,7 @@ import ConfirmSubmit from './ConfirmSubmit.jsx'
 import FeedbackGroups from './FeedbackGroups.jsx'
 import StudyFinish from './study/StudyFinish.jsx'
 
-const pauseMs = 200
+const pauseMs = 2000
 function underlined(prompt, findings) {
   return findings.filter(item => Number.isInteger(item.start) && item.end > item.start && item.start >= 0 && item.end <= prompt.length)
 }
