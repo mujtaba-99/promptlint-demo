@@ -38,6 +38,7 @@ function restoredChat(rows) {
 export default function BaselineChat({ storageKey, task, condition, mode, onBusy, study }) {
   const [messages, setMessages] = useState([])
   const [draft, setDraft] = useState('')
+  const keepDraft = !study || study.chatDraftSubmission
   const [ready, setReady] = useState(false)
   const [error, setError] = useState('')
   const [sending, setSending] = useState(false)
@@ -59,6 +60,7 @@ export default function BaselineChat({ storageKey, task, condition, mode, onBusy
       if (saved && Array.isArray(saved.messages)) {
         setMessages(saved.messages)
         setSubmittedPrompt(saved.submittedPrompt || '')
+        setDraft(saved.draft ?? [...saved.messages].reverse().find(item => item.role === 'user')?.text ?? '')
       }
     } catch { setError('Could not restore this chat.') }
     setReady(true)
@@ -66,8 +68,8 @@ export default function BaselineChat({ storageKey, task, condition, mode, onBusy
   }, [storageKey])
   useEffect(() => {
     if (!ready || studyRef.current) return
-    try { localStorage.setItem(storageKey, JSON.stringify({ messages, submittedPrompt })) } catch { setError('Browser storage is unavailable or full.') }
-  }, [messages, submittedPrompt, ready, storageKey])
+    try { localStorage.setItem(storageKey, JSON.stringify({ messages, draft, submittedPrompt })) } catch { setError('Browser storage is unavailable or full.') }
+  }, [messages, draft, submittedPrompt, ready, storageKey])
   const savedMessages = study?.attempt.messages
   const savedSignature = savedMessages ? JSON.stringify(savedMessages) : null
   useEffect(() => {
@@ -84,20 +86,19 @@ export default function BaselineChat({ storageKey, task, condition, mode, onBusy
     })
   }, [savedSignature, sending])
   useEffect(() => { if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight }, [messages])
-  const lastUser = [...messages].reverse().find(item => item.role === 'user')?.text || ''
   const latestMessage = [...messages].reverse().find(item => item.role === 'user')
   const eligible = latestMessage?.persisted ? latestMessage : null
-  const submitted = Boolean(submittedPrompt) && submittedPrompt === lastUser
   const composer = study ? study.draft.value : draft
+  const submitted = Boolean(submittedPrompt) && submittedPrompt === composer
   const frozen = Boolean(study?.frozen)
   async function sendStudy(previous) {
-    const prompt = previous ? messages.find(item => item.id === previous.messageId)?.text : composer.trim()
-    if (!prompt || sending || frozen) return
+    const prompt = previous ? messages.find(item => item.id === previous.messageId)?.text : study.draft.latest.current.value
+    if (!prompt?.trim() || sending || frozen) return
     const messageId = previous?.messageId || crypto.randomUUID()
     const answerId = messageId + ':answer'
     const ctrl = new AbortController()
     controller.current = ctrl
-    const draftRevision = previous ? undefined : study.draft.change('').revision
+    const draftRevision = previous || keepDraft ? undefined : study.draft.change('').revision
     setSending(true)
     setError('')
     setMessages(items => previous
@@ -106,6 +107,7 @@ export default function BaselineChat({ storageKey, task, condition, mode, onBusy
         { id: answerId, role: 'assistant', messageId, text: '', findings: [] }])
     let requestId = previous?.requestId
     try {
+      if (keepDraft && !previous) await study.draft.persist()
       const response = await study.feedback({ kind: 'chat', text: prompt, messageId, retryOf: requestId, draftRevision }, ctrl.signal)
       await readStudyChat(response, frame => {
         if (frame.requestId) requestId = frame.requestId
@@ -128,12 +130,11 @@ export default function BaselineChat({ storageKey, task, condition, mode, onBusy
     }
   }
   async function send() {
-    const prompt = draft.trim()
-    if (!prompt || sending) return
+    const prompt = draft
+    if (!prompt.trim() || sending) return
     controller.current?.abort()
     const ctrl = new AbortController()
     controller.current = ctrl
-    setDraft('')
     setError('')
     setSending(true)
     onBusy(true)
@@ -185,20 +186,20 @@ export default function BaselineChat({ storageKey, task, condition, mode, onBusy
     }
   }
   async function submit() {
-    if (!lastUser || submitting || submitted) return
+    if (!draft.trim() || submitting || submitted) return
     setSubmitting(true)
     onBusy(true)
     setError('')
     try {
-      await post('/api/submissions', { id: crypto.randomUUID(), prompt: lastUser, taskNumber: task.number, condition, mode, submittedAt: new Date().toISOString(), firstEditAt: null, participant: '', trial: null, ratings: null, events: [], audits: [] })
-      setSubmittedPrompt(lastUser)
+      await post('/api/submissions', { id: crypto.randomUUID(), prompt: draft, taskNumber: task.number, condition, mode, submittedAt: new Date().toISOString(), firstEditAt: null, participant: '', trial: null, ratings: null, events: [], audits: [] })
+      setSubmittedPrompt(draft)
     } catch (e) { setError(e.message) }
     finally { setSubmitting(false); onBusy(false); setConfirming(false) }
   }
   if (!ready) return <section className="card editor-card" role="status">Restoring chat…</section>
   return <section className="card editor-card chat-card">
     <div className={`chat-log${study ? ' study-sensitive' : ''}`} ref={logRef} aria-live="polite">
-      {messages.length === 0 && <p className="chat-empty">Send your prompt. Feedback appears here as it is written.</p>}
+      {messages.length === 0 && <p className="chat-empty">{keepDraft ? 'Ask for feedback on your draft. Replies appear here.' : 'Send your prompt. Feedback appears here as it is written.'}</p>}
       {messages.map((item, index) => <div key={item.id || index} className={`chat-bubble ${item.role}`}>
         {item.role === 'user' ? item.text : <>
           <FeedbackGroups findings={item.findings} quoteExcerpt />
@@ -214,15 +215,16 @@ export default function BaselineChat({ storageKey, task, condition, mode, onBusy
       </div>)}
     </div>
     <div className="chat-compose">
-      <textarea aria-label="Prompt message" value={composer} maxLength={20000} placeholder="Write your prompt…" disabled={sending || frozen}
+      <textarea aria-label="Prompt message" value={composer} maxLength={20000} placeholder="Write your prompt…" disabled={frozen || (!keepDraft && sending) || submitting}
         onBlur={() => { if (study && !frozen) study.draft.persist().catch(() => {}) }}
         onChange={e => study ? study.draft.change(e.target.value) : setDraft(e.target.value)}
-        onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); if (study) sendStudy(); else send() } }} />
-      <button className="primary" type="button" disabled={!composer.trim() || sending || frozen} onClick={() => study ? sendStudy() : send()}>Send</button>
+        onKeyDown={e => { if (!keepDraft && e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); if (study) sendStudy(); else send() } }} />
+      <button className="primary" type="button" disabled={!composer.trim() || sending || frozen} onClick={() => study ? sendStudy() : send()}>{keepDraft ? 'Ask for feedback' : 'Send'}</button>
     </div>
-    {study ? <StudyFinish eligible={eligible?.text} frozen={frozen} onSubmit={() => study.onSubmit(eligible?.id)}
-      log={study.log} chat unsent={Boolean(composer.trim())} /> : <>
-      <div className="actions"><button type="button" disabled={!lastUser || submitting || submitted || sending} onClick={() => setConfirming(true)}>{submitting ? 'Submitting…' : submitted ? 'Submitted' : 'Submit prompt'}</button></div>
+    {study ? <StudyFinish eligible={keepDraft ? composer : eligible?.text} frozen={frozen || (keepDraft && sending)}
+      onSubmit={() => study.onSubmit(keepDraft ? undefined : eligible?.id)}
+      log={study.log} chat={!keepDraft} unsent={!keepDraft && Boolean(composer.trim())} /> : <>
+      <div className="actions"><button className="primary" type="button" disabled={!draft.trim() || submitting || submitted || sending} onClick={() => setConfirming(true)}>{submitting ? 'Submitting…' : submitted ? 'Submitted' : 'Submit prompt'}</button></div>
       <ConfirmSubmit open={confirming} busy={submitting} onCancel={() => { if (!submitting) setConfirming(false) }} onConfirm={submit} />
     </>}
     {error && <p className="banner error" role="alert">{error}</p>}

@@ -14,7 +14,7 @@ export default function ConfirmSubmit({ open, busy, onCancel, onConfirm }) {
     <p>This saves the prompt you have written as your final submission.</p>
     <div className="actions">
       <button type="button" onClick={onCancel} disabled={busy}>Cancel</button>
-      <button type="button" onClick={onConfirm} disabled={busy}>{busy ? 'Submitting…' : 'Submit prompt'}</button>
+      <button className="primary" type="button" onClick={onConfirm} disabled={busy}>{busy ? 'Submitting…' : 'Submit prompt'}</button>
     </div>
   </dialog>
 }

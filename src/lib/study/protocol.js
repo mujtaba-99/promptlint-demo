@@ -3,10 +3,11 @@ import protocol from '../../../study-protocol.json' with { type: 'json' }
 export { protocol }
 
 export const studyLinkCount = 2 * protocol.orders.length
+export const studyConditionLabels = { A: 'Inline Feedback', B: 'Chat Feedback' }
 export const comparisonChoices = [
-  { value: 'inline', label: 'Inline' },
+  { value: 'inline', label: studyConditionLabels.A },
   { value: 'no_clear_preference', label: 'No clear preference' },
-  { value: 'chat', label: 'Prompt Chat' },
+  { value: 'chat', label: studyConditionLabels.B },
 ]
 
 export function studyOrder(value) {
@@ -35,7 +36,7 @@ export function assignmentFor(order) {
     stages.push({ kind: 'survey', block: block + 1, condition, survey: 'condition' })
   }
   stages.push({ kind: 'survey', survey: 'final' })
-  return { order: assignment.order, stages, questionnaireVersion: protocol.questionnaireVersion, surveys: protocol.surveys }
+  return { order: assignment.order, stages, questionnaireVersion: protocol.questionnaireVersion, surveys: protocol.surveys, chatDraftSubmission: true }
 }
 
 export function validatedAnswers(items, answers, complete = false) {

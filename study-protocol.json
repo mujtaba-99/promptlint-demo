@@ -1,7 +1,7 @@
 {
-  "version": "study-v2",
-  "consentVersion": "study-consent-v1",
-  "questionnaireVersion": "study-surveys-v2",
+  "version": "study-v5",
+  "consentVersion": "study-consent-v2",
+  "questionnaireVersion": "study-surveys-v3",
   "taskDurationSeconds": 600,
   "demoDurationSeconds": 300,
   "tasks": {
@@ -147,9 +147,9 @@
     "title": "Study Information and Consent",
     "paragraphs": [
       "This study explores how people use AI-based tools to write software requirements.",
-      "You will use two AI systems, complete four prompt-writing tasks and answer short questionnaires. The session will take approximately 60 minutes.",
+      "You will use two AI systems, complete prompt-writing tasks and answer short questionnaires. The session will take approximately 60 minutes.",
       "Your prompts, AI responses, interaction logs, questionnaire responses and recordings of your activity within the study website will be collected for research purposes. Your data will be associated with a participant ID rather than your name. Your prompts will be processed by external AI services.",
-      "Please do not enter personal or sensitive information. Participation is voluntary, and you may stop at any time without penalty."
+      "Please do not enter personal or sensitive information."
     ],
     "checkbox": "I have read the information above and voluntarily agree to participate, including the recording of my interactions within the study application."
   },
@@ -290,13 +290,13 @@
       },
       {
         "id": "O2",
-        "text": "What worked well and what did not work well when using Inline?",
+        "text": "What worked well and what did not work well when using Inline Feedback?",
         "type": "text",
         "optional": true
       },
       {
         "id": "O3",
-        "text": "What worked well and what did not work well when using Prompt Chat?",
+        "text": "What worked well and what did not work well when using Chat Feedback?",
         "type": "text",
         "optional": true
       }
