@@ -1,0 +1,526 @@
+{
+  "questionnaireVersion": "study-surveys-v3",
+  "condition": {
+    "when": "After completing both experimental tasks with each interface",
+    "questions": [
+      {
+        "id": "mental",
+        "text": "How mentally demanding was the task?",
+        "type": "tlx_7",
+        "required": true,
+        "options": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "scaleAnchors": {
+          "1": "Very low",
+          "7": "Very high"
+        }
+      },
+      {
+        "id": "physical",
+        "text": "How physically demanding was the task?",
+        "type": "tlx_7",
+        "required": true,
+        "options": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "scaleAnchors": {
+          "1": "Very low",
+          "7": "Very high"
+        }
+      },
+      {
+        "id": "temporal",
+        "text": "How hurried or rushed was the pace of the task?",
+        "type": "tlx_7",
+        "required": true,
+        "options": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "scaleAnchors": {
+          "1": "Very low",
+          "7": "Very high"
+        }
+      },
+      {
+        "id": "performance",
+        "text": "How successful were you in accomplishing what you were asked to do?",
+        "type": "tlx_7",
+        "required": true,
+        "options": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "scaleAnchors": {
+          "1": "Perfect",
+          "7": "Failure"
+        }
+      },
+      {
+        "id": "effort",
+        "text": "How hard did you have to work to accomplish your level of performance?",
+        "type": "tlx_7",
+        "required": true,
+        "options": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "scaleAnchors": {
+          "1": "Very low",
+          "7": "Very high"
+        }
+      },
+      {
+        "id": "frustration",
+        "text": "How insecure, discouraged, irritated, stressed, and annoyed were you?",
+        "type": "tlx_7",
+        "required": true,
+        "options": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "scaleAnchors": {
+          "1": "Very low",
+          "7": "Very high"
+        }
+      },
+      {
+        "id": "S1",
+        "text": "I am satisfied with how easy it was to complete the tasks using this system.",
+        "type": "agreement",
+        "na": false,
+        "required": true,
+        "options": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "scaleAnchors": {
+          "1": "Strongly disagree",
+          "7": "Strongly agree"
+        }
+      },
+      {
+        "id": "S2",
+        "text": "I am satisfied with the time required to complete the tasks using this system.",
+        "type": "agreement",
+        "na": false,
+        "required": true,
+        "options": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "scaleAnchors": {
+          "1": "Strongly disagree",
+          "7": "Strongly agree"
+        }
+      },
+      {
+        "id": "S3",
+        "text": "I am satisfied with the assistance provided by this system while completing the tasks.",
+        "type": "agreement",
+        "na": true,
+        "required": true,
+        "options": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          {
+            "value": "na",
+            "label": "N/A"
+          }
+        ],
+        "scaleAnchors": {
+          "1": "Strongly disagree",
+          "7": "Strongly agree"
+        }
+      },
+      {
+        "id": "F1",
+        "text": "It was easy to locate the part of my prompt that the feedback referred to.",
+        "type": "agreement",
+        "na": true,
+        "required": true,
+        "options": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          {
+            "value": "na",
+            "label": "N/A"
+          }
+        ],
+        "scaleAnchors": {
+          "1": "Strongly disagree",
+          "7": "Strongly agree"
+        }
+      },
+      {
+        "id": "F2",
+        "text": "It was easy to understand the feedback provided by the system.",
+        "type": "agreement",
+        "na": true,
+        "required": true,
+        "options": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          {
+            "value": "na",
+            "label": "N/A"
+          }
+        ],
+        "scaleAnchors": {
+          "1": "Strongly disagree",
+          "7": "Strongly agree"
+        }
+      },
+      {
+        "id": "F3",
+        "text": "The feedback was relevant to the requirements I was writing.",
+        "type": "agreement",
+        "na": true,
+        "required": true,
+        "options": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          {
+            "value": "na",
+            "label": "N/A"
+          }
+        ],
+        "scaleAnchors": {
+          "1": "Strongly disagree",
+          "7": "Strongly agree"
+        }
+      },
+      {
+        "id": "F4",
+        "text": "The feedback interrupted my train of thought while writing.",
+        "type": "agreement",
+        "na": true,
+        "required": true,
+        "options": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          {
+            "value": "na",
+            "label": "N/A"
+          }
+        ],
+        "scaleAnchors": {
+          "1": "Strongly disagree",
+          "7": "Strongly agree"
+        }
+      },
+      {
+        "id": "F5",
+        "text": "It was easy to revisit feedback I had received earlier.",
+        "type": "agreement",
+        "na": true,
+        "required": true,
+        "options": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          {
+            "value": "na",
+            "label": "N/A"
+          }
+        ],
+        "scaleAnchors": {
+          "1": "Strongly disagree",
+          "7": "Strongly agree"
+        }
+      },
+      {
+        "id": "F6",
+        "text": "The feedback helped me identify important requirements I had not considered.",
+        "type": "agreement",
+        "na": true,
+        "required": true,
+        "options": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          {
+            "value": "na",
+            "label": "N/A"
+          }
+        ],
+        "scaleAnchors": {
+          "1": "Strongly disagree",
+          "7": "Strongly agree"
+        }
+      },
+      {
+        "id": "F7",
+        "text": "I am confident that my final prompts communicate my intended functionality.",
+        "type": "agreement",
+        "na": false,
+        "required": true,
+        "options": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "scaleAnchors": {
+          "1": "Strongly disagree",
+          "7": "Strongly agree"
+        }
+      }
+    ]
+  },
+  "final": {
+    "when": "After using both interfaces",
+    "questions": [
+      {
+        "id": "C1",
+        "text": "Which system helped you write more complete requirements?",
+        "type": "comparison_choice",
+        "required": true,
+        "options": [
+          {
+            "value": "inline",
+            "label": "Inline Feedback"
+          },
+          {
+            "value": "no_clear_preference",
+            "label": "No clear preference"
+          },
+          {
+            "value": "chat",
+            "label": "Chat Feedback"
+          }
+        ],
+        "displayOrder": "First system used, No clear preference, Second system used"
+      },
+      {
+        "id": "C2",
+        "text": "Which system helped you write clearer and less ambiguous requirements?",
+        "type": "comparison_choice",
+        "required": true,
+        "options": [
+          {
+            "value": "inline",
+            "label": "Inline Feedback"
+          },
+          {
+            "value": "no_clear_preference",
+            "label": "No clear preference"
+          },
+          {
+            "value": "chat",
+            "label": "Chat Feedback"
+          }
+        ],
+        "displayOrder": "First system used, No clear preference, Second system used"
+      },
+      {
+        "id": "C3",
+        "text": "Which system helped you identify conflicting requirements more effectively?",
+        "type": "comparison_choice",
+        "required": true,
+        "options": [
+          {
+            "value": "inline",
+            "label": "Inline Feedback"
+          },
+          {
+            "value": "no_clear_preference",
+            "label": "No clear preference"
+          },
+          {
+            "value": "chat",
+            "label": "Chat Feedback"
+          }
+        ],
+        "displayOrder": "First system used, No clear preference, Second system used"
+      },
+      {
+        "id": "C4",
+        "text": "Which system required less mental effort?",
+        "type": "comparison_choice",
+        "required": true,
+        "options": [
+          {
+            "value": "inline",
+            "label": "Inline Feedback"
+          },
+          {
+            "value": "no_clear_preference",
+            "label": "No clear preference"
+          },
+          {
+            "value": "chat",
+            "label": "Chat Feedback"
+          }
+        ],
+        "displayOrder": "First system used, No clear preference, Second system used"
+      },
+      {
+        "id": "C5",
+        "text": "Which system made it easier to revise your prompt?",
+        "type": "comparison_choice",
+        "required": true,
+        "options": [
+          {
+            "value": "inline",
+            "label": "Inline Feedback"
+          },
+          {
+            "value": "no_clear_preference",
+            "label": "No clear preference"
+          },
+          {
+            "value": "chat",
+            "label": "Chat Feedback"
+          }
+        ],
+        "displayOrder": "First system used, No clear preference, Second system used"
+      },
+      {
+        "id": "C6",
+        "text": "Which system allowed you to maintain your train of thought more effectively?",
+        "type": "comparison_choice",
+        "required": true,
+        "options": [
+          {
+            "value": "inline",
+            "label": "Inline Feedback"
+          },
+          {
+            "value": "no_clear_preference",
+            "label": "No clear preference"
+          },
+          {
+            "value": "chat",
+            "label": "Chat Feedback"
+          }
+        ],
+        "displayOrder": "First system used, No clear preference, Second system used"
+      },
+      {
+        "id": "C7",
+        "text": "Which system would you prefer to use for similar tasks in the future?",
+        "type": "comparison_choice",
+        "required": true,
+        "options": [
+          {
+            "value": "inline",
+            "label": "Inline Feedback"
+          },
+          {
+            "value": "no_clear_preference",
+            "label": "No clear preference"
+          },
+          {
+            "value": "chat",
+            "label": "Chat Feedback"
+          }
+        ],
+        "displayOrder": "First system used, No clear preference, Second system used"
+      },
+      {
+        "id": "O1",
+        "text": "What are the main reasons for your preferred system?",
+        "type": "text",
+        "optional": true,
+        "required": false,
+        "maxLength": 4000
+      },
+      {
+        "id": "O2",
+        "text": "What worked well and what did not work well when using Inline Feedback?",
+        "type": "text",
+        "optional": true,
+        "required": false,
+        "maxLength": 4000
+      },
+      {
+        "id": "O3",
+        "text": "What worked well and what did not work well when using Chat Feedback?",
+        "type": "text",
+        "optional": true,
+        "required": false,
+        "maxLength": 4000
+      }
+    ]
+  }
+}
